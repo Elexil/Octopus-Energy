@@ -1,0 +1,56 @@
+{
+  "data": {
+    "account": {
+      "bills": {
+        "edges": [
+          {
+            "node": {
+              "__typename": "InvoiceType",
+              "id": "inv1",
+              "billType": "INVOICE",
+              "fromDate": "2026-09-01",
+              "toDate": "2026-09-30",
+              "issuedDate": "2026-10-05",
+              "invoiceGrossAmount": 8550
+            }
+          },
+          {
+            "node": {
+              "__typename": "PeriodBasedDocumentType",
+              "id": "pbd1",
+              "billType": "PERIOD_BASED_DOCUMENT",
+              "fromDate": "2025-10-01",
+              "toDate": "2026-09-30",
+              "issuedDate": "2026-10-12",
+              "periodClosingBalance": -2345,
+              "periodTotalCharges": {
+                "grossTotal": 123456
+              }
+            }
+          },
+          {
+            "node": {
+              "__typename": "PreKrakenBillType",
+              "id": "pk1",
+              "billType": "PRE_KRAKEN",
+              "fromDate": "2024-01-01",
+              "toDate": "2024-12-31",
+              "issuedDate": "2025-01-15",
+              "preKrakenGrossAmount": 99900
+            }
+          },
+          {
+            "node": {
+              "__typename": "CollectiveBillType",
+              "id": "cb1",
+              "billType": "COLLECTIVE",
+              "fromDate": "2024-01-01",
+              "toDate": "2024-12-31",
+              "issuedDate": "2025-01-16"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

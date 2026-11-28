@@ -16,6 +16,8 @@ from custom_components.octopus_energy_de.api import (
     MarketLocation,
     Measurement,
     Meter,
+    MeterReading,
+    MeterReadingSubmission,
     PaymentSchedule,
     Property,
     TimeOfUseRate,
@@ -23,9 +25,11 @@ from custom_components.octopus_energy_de.api import (
 )
 from custom_components.octopus_energy_de.api.models import (
     cents_to_eur,
+    latest_readings,
     parse_date,
     parse_datetime,
     parse_measurements,
+    parse_meter_readings,
     parse_time,
     to_decimal,
 )
@@ -152,6 +156,7 @@ def test_account_parsing_full() -> None:
     assert account.bills[0] == Bill(
         id="b1",
         bill_type="STATEMENT",
+        type_name="StatementType",
         from_date=date(2025, 1, 1),
         to_date=date(2025, 12, 31),
         issued_date=date(2026, 1, 10),
@@ -159,6 +164,40 @@ def test_account_parsing_full() -> None:
         total_gross_eur=Decimal(1100),
         closing_balance_eur=Decimal(-15),
     )
+
+
+def test_bill_amounts_for_all_bill_types() -> None:
+    account = Account(number="A-1")
+    account.apply_bills(load_fixture("bills_mixed.json")["data"]["account"])
+    by_id = {bill.id: bill for bill in account.bills}
+
+    invoice = by_id["inv1"]
+    assert invoice.type_name == "InvoiceType"
+    assert invoice.total_gross_eur == Decimal("85.50")
+    assert invoice.closing_balance_eur is None
+
+    period = by_id["pbd1"]
+    assert period.type_name == "PeriodBasedDocumentType"
+    assert period.total_gross_eur == Decimal("1234.56")
+    assert period.closing_balance_eur == Decimal("-23.45")
+
+    assert by_id["pk1"].total_gross_eur == Decimal(999)
+    collective = by_id["cb1"]
+    assert collective.type_name == "CollectiveBillType"
+    assert collective.total_gross_eur is None
+    assert account.latest_bill is period
+
+
+def test_bill_prefers_total_charges_and_tolerates_missing_type() -> None:
+    bill = Bill.from_api(
+        {"id": 1, "grossAmount": 500, "totalCharges": {"grossTotal": 700}, "issuedDate": None}
+    )
+    assert bill.total_gross_eur == Decimal(7)
+    assert bill.type_name is None
+    fallback = Bill.from_api({"grossAmount": 500, "totalCharges": {"grossTotal": None}})
+    assert fallback.total_gross_eur == Decimal(5)
+    malformed = Bill.from_api({"totalCharges": "x"})
+    assert malformed.total_gross_eur is None
 
 
 def test_account_empty_and_malformed() -> None:
@@ -643,3 +682,117 @@ def test_parse_measurements_malformed() -> None:
     assert len(items) == 1
     assert items[0].value == Decimal(2)
     assert items[0].unit is None
+
+
+# ------------------------------------------------------------- meter readings
+
+
+def _reading(value: str, read_at: str | None, obis: str = "1-0:1.8.0") -> MeterReading:
+    reading = MeterReading.from_api(
+        {"value": value, "readAt": read_at, "registerObisCode": obis}, Utility.ELECTRICITY
+    )
+    assert reading is not None
+    return reading
+
+
+def test_meter_reading_from_api() -> None:
+    reading = MeterReading.from_api(
+        {
+            "value": "12345.6",
+            "readAt": "2026-11-01T00:00:00+01:00",
+            "registerObisCode": "1-0:1.8.0",
+            "typeOfRead": "CUSTOMER",
+            "origin": "",
+            "registerType": "CONSUMPTION",
+        },
+        Utility.ELECTRICITY,
+    )
+    assert reading == MeterReading(
+        value=Decimal("12345.6"),
+        unit="kWh",
+        read_at=datetime(2026, 11, 1, tzinfo=CET),
+        obis_code="1-0:1.8.0",
+        type_of_read="CUSTOMER",
+        origin=None,
+        register_type="CONSUMPTION",
+    )
+    assert reading.read_on == date(2026, 11, 1)
+
+
+def test_meter_reading_gas_unit_and_naive_timestamp() -> None:
+    reading = MeterReading.from_api(
+        {"value": 10, "readAt": "2026-07-01T00:00:00", "registerObisCode": "7-0:3.0.0"},
+        Utility.GAS,
+    )
+    assert reading is not None
+    assert reading.unit == "m³"
+    # naive timestamps are German local time (CEST in July)
+    assert reading.read_at == datetime(2026, 6, 30, 22, tzinfo=UTC)
+    assert reading.read_on == date(2026, 7, 1)
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        {"value": None, "registerObisCode": "1.8.0"},
+        {"value": "abc", "registerObisCode": "1.8.0"},
+        {"value": "1", "registerObisCode": ""},
+        {"value": "1"},
+    ],
+)
+def test_meter_reading_invalid(node: dict[str, Any]) -> None:
+    assert MeterReading.from_api(node, Utility.ELECTRICITY) is None
+
+
+def test_meter_reading_without_date() -> None:
+    reading = _reading("5", None)
+    assert reading.read_at is None
+    assert reading.read_on is None
+
+
+def test_latest_readings_per_register_order_independent() -> None:
+    old = _reading("100", "2026-01-01T00:00:00+01:00")
+    new = _reading("200", "2026-06-01T00:00:00+02:00")
+    undated = _reading("300", None)
+    nt_old = _reading("50", "2026-01-01T00:00:00+01:00", "1-0:1.8.2")
+    nt_new = _reading("60", "2026-02-01T00:00:00+01:00", "1-0:1.8.2")
+    same_time_lower = _reading("150", "2026-06-01T00:00:00+02:00")
+    for order in (
+        [old, new, undated, nt_new, nt_old, same_time_lower],
+        [same_time_lower, nt_old, undated, new, old, nt_new],
+    ):
+        assert latest_readings(order) == [new, nt_new]
+    assert latest_readings([undated]) == [undated]
+    assert latest_readings([]) == []
+
+
+def test_parse_meter_readings() -> None:
+    data = load_fixture("meter_readings_electricity.json")["data"]
+    (reading,) = parse_meter_readings(data, Utility.ELECTRICITY)
+    assert reading.value == Decimal("12345.6")
+    gas = load_fixture("meter_readings_gas.json")["data"]
+    (gas_reading,) = parse_meter_readings(gas, Utility.GAS)
+    assert gas_reading.obis_code == "7-0:3.0.0"
+    # wrong root / broken nodes are tolerated
+    assert parse_meter_readings(data, Utility.GAS) == []
+    broken = {"electricityMeterReadings": {"edges": [None, {"node": {"value": None}}]}}
+    assert parse_meter_readings(broken, Utility.ELECTRICITY) == []
+
+
+def test_meter_reading_lookup_and_id() -> None:
+    meter = Meter.from_api({"id": "m1"})
+    assert meter.has_id
+    assert meter.readings == []
+    assert meter.reading("1-0:1.8.0") is None
+    meter.readings = [_reading("1", None)]
+    assert meter.reading("1-0:1.8.0") is meter.readings[0]
+    assert not Meter.from_api({}).has_id
+
+
+def test_meter_reading_submission() -> None:
+    assert MeterReadingSubmission.from_api(
+        {"readingDate": "2026-11-28", "numberOfReadingsCreated": 2}
+    ) == MeterReadingSubmission(date(2026, 11, 28), 2)
+    assert MeterReadingSubmission.from_api(
+        {"numberOfReadingsCreated": "2"}
+    ) == MeterReadingSubmission(None, None)

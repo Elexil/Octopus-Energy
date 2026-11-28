@@ -178,13 +178,20 @@ query PaymentSchedules($accountNumber: String!) {
 }
 """
 
+# Fields of the type-specific fragments are aliased so that differing field types across
+# bill types can never make the merged selection invalid (OverlappingFieldsCanBeMerged).
 # UNVERIFIED: ordering of `bills` (client sorts by issuedDate itself).
+# Amounts come from the concrete ``BillInterface`` implementations. The snapshot only confirms
+# the field names, not their types; InvoiceType/PreKrakenBillType ``grossAmount`` are assumed
+# to be minor units (UNVERIFIED for PreKrakenBillType). Should the live schema reject one of
+# the fragments, the client falls back to ``BILLS_QUERY_BASIC``.
 BILLS_QUERY = """
 query Bills($accountNumber: String!) {
   account(accountNumber: $accountNumber) {
     bills(first: 20) {
       edges {
         node {
+          __typename
           id
           billType
           fromDate
@@ -197,6 +204,38 @@ query Bills($accountNumber: String!) {
               grossTotal
             }
           }
+          ... on InvoiceType {
+            invoiceGrossAmount: grossAmount
+          }
+          ... on PeriodBasedDocumentType {
+            periodClosingBalance: closingBalance
+            periodTotalCharges: totalCharges {
+              grossTotal
+            }
+          }
+          ... on PreKrakenBillType {
+            preKrakenGrossAmount: grossAmount
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+# Interface fields only: keeps the bill date working if ``BILLS_QUERY`` fails validation.
+BILLS_QUERY_BASIC = """
+query BillsBasic($accountNumber: String!) {
+  account(accountNumber: $accountNumber) {
+    bills(first: 20) {
+      edges {
+        node {
+          __typename
+          id
+          billType
+          fromDate
+          toDate
+          issuedDate
         }
       }
     }
@@ -238,6 +277,67 @@ query Measurements(
         }
       }
     }
+  }
+}
+"""
+
+# Register readings (Zählerstände) of one meter, also for meters without smart meter data.
+# Taken from the reference integration; `meterId: ID!` and `first` are not confirmed by the
+# snapshot (UNVERIFIED argument types). The client picks the newest reading per register
+# itself and does not rely on the ordering of the connection.
+ELECTRICITY_METER_READINGS_QUERY = """
+query ElectricityMeterReadings($accountNumber: String!, $meterId: ID!) {
+  electricityMeterReadings(accountNumber: $accountNumber, meterId: $meterId, first: 20) {
+    edges {
+      node {
+        value
+        readAt
+        registerObisCode
+        typeOfRead
+        origin
+        meterId
+        registerType
+      }
+    }
+  }
+}
+"""
+
+GAS_METER_READINGS_QUERY = """
+query GasMeterReadings($accountNumber: String!, $meterId: ID!) {
+  gasMeterReadings(accountNumber: $accountNumber, meterId: $meterId, first: 20) {
+    edges {
+      node {
+        value
+        readAt
+        registerObisCode
+        typeOfRead
+        origin
+        meterId
+      }
+    }
+  }
+}
+"""
+
+# Submitting readings. ``ReadingsInput`` has no fields in the snapshot; the input shape
+# {accountNumber, meterId, readingDate, readings: [{registerObisCode, value}]} is taken from
+# the reference integration (UNVERIFIED). Documented errors: KT-DE-6411 (meter has no MaLo),
+# KT-DE-6412 (submission failed), KT-DE-6413 (internal error), KT-DE-6414 (invalid data).
+SUBMIT_ELECTRICITY_READINGS_MUTATION = """
+mutation SubmitElectricityMeterReadings($input: ReadingsInput!) {
+  createElectricityMeterReadings(input: $input) {
+    readingDate
+    numberOfReadingsCreated
+  }
+}
+"""
+
+SUBMIT_GAS_READINGS_MUTATION = """
+mutation SubmitGasMeterReadings($input: ReadingsInput!) {
+  createGasMeterReadings(input: $input) {
+    readingDate
+    numberOfReadingsCreated
   }
 }
 """

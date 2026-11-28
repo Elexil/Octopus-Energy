@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 from datetime import date, datetime
+from decimal import Decimal
 import json
 import logging
 import time
@@ -19,15 +20,29 @@ from .exceptions import (
     OctopusConnectionError,
     OctopusRateLimitError,
 )
-from .models import TARIFF_TIMEZONE, Account, Measurement, Utility, parse_measurements
+from .models import (
+    TARIFF_TIMEZONE,
+    Account,
+    Measurement,
+    Meter,
+    MeterReadingSubmission,
+    Utility,
+    parse_measurements,
+    parse_meter_readings,
+)
 from .queries import (
     ACCOUNT_QUERY,
     BILLS_QUERY,
+    BILLS_QUERY_BASIC,
+    ELECTRICITY_METER_READINGS_QUERY,
+    GAS_METER_READINGS_QUERY,
     GRAPHQL_URL,
     LOGIN_MUTATION,
     MEASUREMENTS_QUERY,
     PAYMENT_SCHEDULES_QUERY,
     RATE_FORECAST_QUERY,
+    SUBMIT_ELECTRICITY_READINGS_MUTATION,
+    SUBMIT_GAS_READINGS_MUTATION,
     VIEWER_ACCOUNTS_QUERY,
 )
 
@@ -194,12 +209,14 @@ class OctopusGermanyClient:
     # --------------------------------------------------------------- execute
 
     async def execute(
-        self, query: str, variables: dict[str, Any] | None = None
+        self, query: str, variables: dict[str, Any] | None = None, *, mutation: bool = False
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         """Run an authenticated query; return ``(data, non_fatal_errors)``.
 
-        Retries once after re-authentication when the token was rejected. Raises if
-        no data was returned at all.
+        Retries once after re-authentication when the token was rejected (HTTP 401/403 or
+        an authentication error code); every other failure is raised without a retry. For
+        a ``mutation`` the retry only happens if the response carried no data, i.e. the
+        request was rejected before anything was written. Raises if no data was returned.
         """
         for attempt in (0, 1):
             token = await self._ensure_token(force=attempt == 1)
@@ -213,15 +230,16 @@ class OctopusGermanyClient:
                 e for e in body.get("errors") or [] if isinstance(e, dict)
             ]
             codes = {_error_code(e) for e in errors}
-            if codes & AUTH_ERROR_CODES and attempt == 0:
-                _LOGGER.debug("Token rejected (%s), re-authenticating", codes)
-                continue
-            if codes & AUTH_ERROR_CODES:
+            data = body.get("data")
+            has_data = isinstance(data, dict) and any(v is not None for v in data.values())
+            if codes & AUTH_ERROR_CODES and not (mutation and has_data):
+                if attempt == 0:
+                    _LOGGER.debug("Token rejected (%s), re-authenticating", codes)
+                    continue
                 raise OctopusAuthError("Octopus API rejected the session")
             if ERROR_RATE_LIMITED in codes:
                 raise OctopusRateLimitError("Octopus API rate limit reached")
-            data = body.get("data")
-            if not isinstance(data, dict) or not any(v is not None for v in data.values()):
+            if not isinstance(data, dict) or not has_data:
                 first = errors[0] if errors else {}
                 raise OctopusApiError(
                     str(first.get("message") or "No data returned"), _error_code(first)
@@ -263,9 +281,80 @@ class OctopusGermanyClient:
             account.apply_forecast(forecast)
         if schedules := await self._optional("payment_schedules", PAYMENT_SCHEDULES_QUERY, number):
             account.apply_payment_schedules(schedules)
-        if bills := await self._optional("bills", BILLS_QUERY, number):
+        if bills := await self._get_bills(number):
             account.apply_bills(bills)
+        for malo in account.market_locations:
+            for meter in malo.meters:
+                await self._get_meter_readings(number, malo.utility, meter)
         return account
+
+    async def _get_meter_readings(self, number: str, utility: Utility, meter: Meter) -> None:
+        """Attach the newest register readings to ``meter``; failures are non-fatal."""
+        if not meter.has_id:
+            return
+        query = (
+            ELECTRICITY_METER_READINGS_QUERY
+            if utility is Utility.ELECTRICITY
+            else GAS_METER_READINGS_QUERY
+        )
+        try:
+            data, _ = await self.execute(query, {"accountNumber": number, "meterId": meter.id})
+        except (OctopusApiError, OctopusRateLimitError) as err:
+            _LOGGER.debug("Optional query meter_readings (%s) failed: %s", utility.value, err)
+            return
+        meter.readings = parse_meter_readings(data, utility)
+
+    async def async_submit_meter_reading(
+        self,
+        account_number: str,
+        meter_id: str,
+        utility: Utility,
+        reading_date: date,
+        readings: list[tuple[str, Decimal]],
+    ) -> MeterReadingSubmission:
+        """Submit register readings (``[(obis_code, value), ...]``) for one meter.
+
+        Never retried blindly: only a rejected token (nothing written) leads to one retry.
+        """
+        mutation, field_name = (
+            (SUBMIT_ELECTRICITY_READINGS_MUTATION, "createElectricityMeterReadings")
+            if utility is Utility.ELECTRICITY
+            else (SUBMIT_GAS_READINGS_MUTATION, "createGasMeterReadings")
+        )
+        variables = {
+            "input": {
+                "accountNumber": account_number,
+                "meterId": meter_id,
+                "readingDate": reading_date.isoformat(),
+                "readings": [
+                    {"registerObisCode": obis, "value": format(value, "f")}
+                    for obis, value in readings
+                ],
+            }
+        }
+        data, errors = await self.execute(mutation, variables, mutation=True)
+        result = data.get(field_name)
+        if not isinstance(result, dict):
+            first = errors[0] if errors else {}
+            raise OctopusApiError(
+                str(first.get("message") or "Meter reading was not accepted"), _error_code(first)
+            )
+        if errors:
+            _LOGGER.debug("Meter reading submitted with errors: %s", errors)
+        return MeterReadingSubmission.from_api(result)
+
+    async def _get_bills(self, number: str) -> dict[str, Any] | None:
+        """Fetch bills with amounts; fall back to interface fields only on API errors."""
+        try:
+            data, _ = await self.execute(BILLS_QUERY, {"accountNumber": number})
+        except OctopusApiError as err:
+            _LOGGER.debug("Bills query with amounts failed (%s), retrying without amounts", err)
+            return await self._optional("bills", BILLS_QUERY_BASIC, number)
+        except OctopusRateLimitError as err:
+            _LOGGER.debug("Optional query bills failed for %s: %s", number, err)
+            return None
+        account = data.get("account")
+        return account if isinstance(account, dict) else None
 
     async def async_get_measurements(
         self,

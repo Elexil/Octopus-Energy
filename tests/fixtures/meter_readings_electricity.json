@@ -1,0 +1,41 @@
+{
+  "data": {
+    "electricityMeterReadings": {
+      "edges": [
+        {
+          "node": {
+            "value": "12001.4",
+            "readAt": "2026-05-02T00:00:00+02:00",
+            "registerObisCode": "1-0:1.8.0",
+            "typeOfRead": "CUSTOMER",
+            "origin": "CUSTOMER_PORTAL",
+            "meterId": "m1",
+            "registerType": "CONSUMPTION"
+          }
+        },
+        {
+          "node": {
+            "value": "12345.6",
+            "readAt": "2026-11-01T00:00:00+01:00",
+            "registerObisCode": "1-0:1.8.0",
+            "typeOfRead": "CUSTOMER",
+            "origin": "CUSTOMER_PORTAL",
+            "meterId": "m1",
+            "registerType": "CONSUMPTION"
+          }
+        },
+        {
+          "node": {
+            "value": "11500.0",
+            "readAt": "2026-01-01T00:00:00+01:00",
+            "registerObisCode": "1-0:1.8.0",
+            "typeOfRead": "ESTIMATE",
+            "origin": "SYSTEM",
+            "meterId": "m1",
+            "registerType": "CONSUMPTION"
+          }
+        }
+      ]
+    }
+  }
+}
