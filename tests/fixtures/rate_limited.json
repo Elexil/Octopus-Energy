@@ -1,0 +1,11 @@
+{
+  "data": null,
+  "errors": [
+    {
+      "message": "Too many requests.",
+      "extensions": {
+        "errorCode": "KT-CT-1199"
+      }
+    }
+  ]
+}

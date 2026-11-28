@@ -1,0 +1,72 @@
+{
+  "data": {
+    "account": {
+      "number": "A-1234ABCD",
+      "ledgers": [],
+      "allProperties": [
+        {
+          "id": "98765",
+          "address": "x",
+          "electricityMalos": [
+            {
+              "maloNumber": "51234567890",
+              "referenceConsumption": null,
+              "meters": [],
+              "agreements": [
+                {
+                  "id": "1001",
+                  "validFrom": "2025-01-01T00:00:00+01:00",
+                  "validTo": null,
+                  "isActive": true,
+                  "product": {
+                    "code": "OE-HEAT",
+                    "fullName": "Octopus Heat",
+                    "description": "",
+                    "isTimeOfUse": true
+                  },
+                  "unitRateInformation": {
+                    "__typename": "TimeOfUseProductUnitRateInformation",
+                    "rates": [
+                      {
+                        "timeslotName": "HOCHTARIF",
+                        "latestGrossUnitRateCentsPerKwh": "30.00",
+                        "netUnitRateCentsPerKwh": "25.21",
+                        "timeslotActivationRules": [
+                          {
+                            "activeFromTime": "06:00:00",
+                            "activeToTime": "22:00:00"
+                          }
+                        ]
+                      },
+                      {
+                        "timeslotName": "NIEDERTARIF",
+                        "latestGrossUnitRateCentsPerKwh": "20.00",
+                        "netUnitRateCentsPerKwh": "16.81",
+                        "timeslotActivationRules": [
+                          {
+                            "activeFromTime": "22:00:00",
+                            "activeToTime": "06:00:00"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "netMonthlyStandingCharge": "10.08",
+                  "standingChargeGrossRateInformation": [
+                    {
+                      "date": "2024-01-01",
+                      "grossRate": "12.00",
+                      "rateValidToDate": null,
+                      "vatRate": "19.00"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "gasMalos": []
+        }
+      ]
+    }
+  }
+}

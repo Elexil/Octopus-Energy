@@ -1,0 +1,14 @@
+{
+  "data": {
+    "obtainKrakenToken": null
+  },
+  "errors": [
+    {
+      "message": "Invalid data.",
+      "extensions": {
+        "errorCode": "KT-CT-1135",
+        "errorType": "VALIDATION"
+      }
+    }
+  ]
+}

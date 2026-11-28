@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Octopus Energy Deutschland",
+        "description": "Melde dich mit der E-Mail-Adresse und dem Passwort deines Octopus-Energy-Kundenkontos an.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse, mit der du dich auf octopusenergy.de anmeldest.",
+          "password": "Das Passwort deines Octopus-Energy-Kontos."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Integration erneut authentifizieren",
+        "description": "Das Passwort für {email} ist nicht mehr gültig. Bitte gib das aktuelle Passwort ein.",
+        "data": {
+          "password": "Passwort"
+        },
+        "data_description": {
+          "password": "Das Passwort deines Octopus-Energy-Kontos."
+        }
+      },
+      "reconfigure": {
+        "title": "Octopus Energy Deutschland",
+        "description": "Zugangsdaten aktualisieren.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "email": "Die E-Mail-Adresse, mit der du dich auf octopusenergy.de anmeldest.",
+          "password": "Das Passwort deines Octopus-Energy-Kontos."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ungültige Anmeldedaten",
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "rate_limited": "Zu viele Anfragen an Octopus Energy. Bitte warte ein paar Minuten und versuche es erneut.",
+      "no_accounts": "Für diese Anmeldung wurde kein Kundenkonto gefunden.",
+      "unknown": "Unerwarteter Fehler"
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist bereits eingerichtet",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich",
+      "wrong_account": "Die E-Mail-Adresse muss zum eingerichteten Konto passen."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "balance": { "name": "Kontostand" },
+      "payment_amount": { "name": "Abschlag" },
+      "latest_bill_amount": { "name": "Letzte Rechnung" },
+      "latest_bill_date": { "name": "Datum letzte Rechnung" },
+      "unit_rate": { "name": "Arbeitspreis" },
+      "standing_charge": { "name": "Grundpreis" },
+      "tariff": { "name": "Tarif" },
+      "reference_consumption": { "name": "Geschätzter Jahresverbrauch" },
+      "meter_number": { "name": "Zählernummer" },
+      "consumption_today": { "name": "Verbrauch heute" },
+      "consumption_yesterday": { "name": "Verbrauch gestern" },
+      "last_reading": { "name": "Letzte Zählerdaten" }
+    }
+  },
+  "exceptions": {
+    "auth_failed": { "message": "Die Anmeldung bei Octopus Energy ist fehlgeschlagen." },
+    "update_failed": { "message": "Fehler beim Abrufen der Daten von Octopus Energy: {error}" },
+    "rate_limited": { "message": "Anfragelimit von Octopus Energy erreicht, neuer Versuch später." },
+    "no_accounts": { "message": "Für diese Anmeldung wurde kein Kundenkonto gefunden." }
+  }
+}

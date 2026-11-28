@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Octopus Energy Deutschland",
+        "description": "Log in with the e-mail address and password of your Octopus Energy Germany customer account.",
+        "data": {
+          "email": "[%key:common::config_flow::data::email%]",
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "data_description": {
+          "email": "The e-mail address you use to log in at octopusenergy.de.",
+          "password": "The password of your Octopus Energy account."
+        }
+      },
+      "reauth_confirm": {
+        "title": "[%key:common::config_flow::title::reauth%]",
+        "description": "The password for {email} is no longer valid. Please enter the current password.",
+        "data": {
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "data_description": {
+          "password": "The password of your Octopus Energy account."
+        }
+      },
+      "reconfigure": {
+        "title": "Octopus Energy Deutschland",
+        "description": "Update the login credentials.",
+        "data": {
+          "email": "[%key:common::config_flow::data::email%]",
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "data_description": {
+          "email": "The e-mail address you use to log in at octopusenergy.de.",
+          "password": "The password of your Octopus Energy account."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "rate_limited": "Too many requests to Octopus Energy. Please wait a few minutes and try again.",
+      "no_accounts": "No customer account was found for this login.",
+      "unknown": "[%key:common::config_flow::error::unknown%]"
+    },
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_account%]",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]",
+      "wrong_account": "The e-mail address must match the configured account."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "balance": { "name": "Account balance" },
+      "payment_amount": { "name": "Payment amount" },
+      "latest_bill_amount": { "name": "Latest bill amount" },
+      "latest_bill_date": { "name": "Latest bill date" },
+      "unit_rate": { "name": "Unit rate" },
+      "standing_charge": { "name": "Standing charge" },
+      "tariff": { "name": "Tariff" },
+      "reference_consumption": { "name": "Estimated annual consumption" },
+      "meter_number": { "name": "Meter number" },
+      "consumption_today": { "name": "Consumption today" },
+      "consumption_yesterday": { "name": "Consumption yesterday" },
+      "last_reading": { "name": "Last meter data" }
+    }
+  },
+  "exceptions": {
+    "auth_failed": { "message": "Authentication with Octopus Energy failed." },
+    "update_failed": { "message": "Error fetching data from Octopus Energy: {error}" },
+    "rate_limited": { "message": "Octopus Energy rate limit reached, retrying later." },
+    "no_accounts": { "message": "No customer account found for this login." }
+  }
+}

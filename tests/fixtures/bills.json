@@ -1,0 +1,38 @@
+{
+  "data": {
+    "account": {
+      "bills": {
+        "edges": [
+          {
+            "node": {
+              "id": "b1",
+              "billType": "STATEMENT",
+              "fromDate": "2025-01-01",
+              "toDate": "2025-12-31",
+              "issuedDate": "2026-01-10",
+              "paymentDueDate": "2026-01-24",
+              "closingBalance": -1500,
+              "totalCharges": {
+                "grossTotal": 110000
+              }
+            }
+          },
+          {
+            "node": {
+              "id": "b0",
+              "billType": "STATEMENT",
+              "fromDate": "2024-01-01",
+              "toDate": "2024-12-31",
+              "issuedDate": "2025-01-12",
+              "paymentDueDate": "2025-01-26",
+              "closingBalance": 2000,
+              "totalCharges": {
+                "grossTotal": 98000
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

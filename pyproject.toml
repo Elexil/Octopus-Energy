@@ -1,0 +1,49 @@
+[project]
+name = "octopus-energy-de"
+version = "0.1.0"
+description = "Home Assistant custom integration for Octopus Energy Germany"
+requires-python = ">=3.14"
+license = "MIT"
+
+[dependency-groups]
+dev = [
+  "pytest-homeassistant-custom-component==0.13.375",
+  "aioresponses>=0.7.8",
+  "graphql-core>=3.2",
+  "ruff>=0.14",
+  "mypy>=1.18",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--cov=custom_components.octopus_energy_de --cov-report=term-missing --cov-fail-under=95"
+
+[tool.coverage.run]
+branch = true
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = [".sources", "config"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC", "PL", "D", "TID", "PT"]
+ignore = ["D203", "D213", "PLR0913", "PLR2004", "PLR0912", "PLR0915", "PLC0415", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "PLR", "S101"]
+"scripts/**" = ["D103", "T201"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components"]
+combine-as-imports = true
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+exclude = ["^\\.sources/", "^tests/", "^scripts/"]

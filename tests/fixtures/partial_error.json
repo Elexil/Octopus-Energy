@@ -1,0 +1,13 @@
+{
+  "data": {
+    "account": null
+  },
+  "errors": [
+    {
+      "message": "Temporary error occurred.",
+      "extensions": {
+        "errorCode": "KT-CT-3956"
+      }
+    }
+  ]
+}

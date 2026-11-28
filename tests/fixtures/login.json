@@ -1,0 +1,13 @@
+{
+  "data": {
+    "obtainKrakenToken": {
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOiA0MTAyNDQ0ODAwfQ.sig",
+      "payload": {
+        "exp": 4102444800,
+        "sub": "kraken|account-user:1"
+      },
+      "refreshToken": "refresh-abc",
+      "refreshExpiresIn": 4102531200
+    }
+  }
+}

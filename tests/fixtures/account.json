@@ -1,0 +1,109 @@
+{
+  "data": {
+    "account": {
+      "number": "A-1234ABCD",
+      "ledgers": [
+        {
+          "number": "L-1",
+          "ledgerType": "ELECTRICITY_LEDGER",
+          "balance": 12345
+        },
+        {
+          "number": "L-2",
+          "ledgerType": "GAS_LEDGER",
+          "balance": -2500
+        }
+      ],
+      "allProperties": [
+        {
+          "id": "98765",
+          "address": "Musterstra\u00dfe 1, 12345 Musterstadt",
+          "electricityMalos": [
+            {
+              "maloNumber": "51234567890",
+              "referenceConsumption": "2500",
+              "meters": [
+                {
+                  "id": "m1",
+                  "number": "1EMH0012345678",
+                  "meterType": "SMART",
+                  "meloNumber": "DE0001234567890000000000000000001",
+                  "shouldReceiveSmartMeterData": true
+                }
+              ],
+              "agreements": [
+                {
+                  "id": "1001",
+                  "validFrom": "2025-01-01T00:00:00+01:00",
+                  "validTo": null,
+                  "isActive": true,
+                  "product": {
+                    "code": "OE-DYN-25",
+                    "fullName": "Octopus Dynamic",
+                    "description": "Dynamischer Tarif",
+                    "isTimeOfUse": false
+                  },
+                  "unitRateInformation": {
+                    "__typename": "SimpleProductUnitRateInformation",
+                    "latestGrossUnitRateCentsPerKwh": "28.50",
+                    "netUnitRateCentsPerKwh": "23.95"
+                  },
+                  "netMonthlyStandingCharge": "10.08",
+                  "standingChargeGrossRateInformation": [
+                    {
+                      "date": "2024-01-01",
+                      "grossRate": "12.00",
+                      "rateValidToDate": null,
+                      "vatRate": "19.00"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "gasMalos": [
+            {
+              "maloNumber": "59876543210",
+              "referenceConsumption": "12000",
+              "meters": [
+                {
+                  "id": "m2",
+                  "number": "GAS-778899",
+                  "meterType": "CONVENTIONAL",
+                  "meloNumber": "DE0009876543210000000000000000002",
+                  "shouldReceiveSmartMeterData": false
+                }
+              ],
+              "agreements": [
+                {
+                  "id": "2001",
+                  "validFrom": "2025-01-01T00:00:00+01:00",
+                  "validTo": null,
+                  "isActive": true,
+                  "product": {
+                    "code": "OE-GAS-25",
+                    "fullName": "Octopus Gas",
+                    "description": "Gas",
+                    "isTimeOfUse": false
+                  },
+                  "unitRateInformation": {
+                    "__typename": "SimpleProductUnitRateInformation",
+                    "latestGrossUnitRateCentsPerKwh": "9.80",
+                    "netUnitRateCentsPerKwh": "8.24"
+                  },
+                  "netMonthlyStandingCharge": "11.00",
+                  "standingChargeGrossRateInformation": {
+                    "date": "2024-01-01",
+                    "grossRate": "13.09",
+                    "rateValidToDate": null,
+                    "vatRate": "19.00"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

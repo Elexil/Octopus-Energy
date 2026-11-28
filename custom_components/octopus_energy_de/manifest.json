@@ -1,0 +1,15 @@
+{
+  "domain": "octopus_energy_de",
+  "name": "Octopus Energy Deutschland",
+  "after_dependencies": ["recorder"],
+  "codeowners": ["@elexil"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/elexil/Octopus-Energy",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/elexil/Octopus-Energy/issues",
+  "loggers": ["custom_components.octopus_energy_de"],
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,36 @@
+{
+  "data": {
+    "account": {
+      "paymentSchedules": {
+        "edges": [
+          {
+            "node": {
+              "id": "ps1",
+              "validFrom": "2025-01-01",
+              "validTo": "2026-01-01",
+              "paymentAmount": 8000,
+              "paymentDay": 15,
+              "paymentFrequency": "Monthly",
+              "paymentFrequencyMultiplier": 1,
+              "isVariablePaymentAmount": false,
+              "isPaymentHoliday": false
+            }
+          },
+          {
+            "node": {
+              "id": "ps2",
+              "validFrom": "2026-01-01",
+              "validTo": null,
+              "paymentAmount": 9500,
+              "paymentDay": 15,
+              "paymentFrequency": "Monthly",
+              "paymentFrequencyMultiplier": 1,
+              "isVariablePaymentAmount": false,
+              "isPaymentHoliday": false
+            }
+          }
+        ]
+      }
+    }
+  }
+}

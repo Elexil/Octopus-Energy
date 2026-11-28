@@ -1,0 +1,11 @@
+{
+  "data": null,
+  "errors": [
+    {
+      "message": "Signature of the JWT has expired.",
+      "extensions": {
+        "errorCode": "KT-CT-1124"
+      }
+    }
+  ]
+}
