@@ -1,8 +1,6 @@
 rules:
   # Bronze
-  action-setup:
-    status: exempt
-    comment: The integration does not register actions.
+  action-setup: done
   appropriate-polling: done
   brands: done
   common-modules: done
@@ -11,9 +9,7 @@ rules:
   dependency-transparency:
     status: exempt
     comment: The API client is bundled in the integration (api/), no external requirements.
-  docs-actions:
-    status: exempt
-    comment: No actions.
+  docs-actions: done
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
@@ -27,9 +23,7 @@ rules:
   test-before-setup: done
   unique-config-entry: done
   # Silver
-  action-exceptions:
-    status: exempt
-    comment: No actions.
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters:
     status: exempt

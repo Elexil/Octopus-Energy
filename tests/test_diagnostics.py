@@ -93,7 +93,41 @@ async def test_diagnostics_redacted(
             "hourly_values": 2,
         }
     }
+    status = diag["consumption_status"]
+    assert status["malo_0"]["state"] == "ok"
+    assert status["malo_0"]["utility"] == "electricity"
+    assert status["malo_0"]["measurements"] == 8
+    assert status["malo_0"]["error"] is None
+    assert status["malo_0"]["fetched_to"] == "2026-11-28T10:30:00+01:00"
+    assert status["malo_1"] == {
+        "utility": "gas",
+        "state": "skipped_no_smart_meter",
+        "meters": [{"meter_type": "CONVENTIONAL", "should_receive_smart_meter_data": False}],
+        "error": None,
+    }
     assert diag["last_update_success"] == {"account": True, "consumption": True}
+
+
+async def test_diagnostics_consumption_error_redacted(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    real_now = dt_util.utcnow()
+    freezer.move_to(NOW)
+    await setup_integration(hass, mock_config_entry)
+    freezer.move_to(real_now)
+    # A raw error (e.g. from an older status) must still be redacted on output.
+    mock_config_entry.runtime_data.consumption.status["51234567890"].update(
+        state="error", error="KT-CT-4301: no data for 51234567890 / A-1234ABCD"
+    )
+
+    diag = await get_diagnostics_for_config_entry(hass, hass_client, mock_config_entry)
+    error = diag["consumption_status"]["malo_0"]["error"]
+    assert error == "KT-CT-4301: no data for **REDACTED** / A-1234ABCD"
+    assert "51234567890" not in json.dumps(diag)
 
 
 async def test_diagnostics_tou_times_serialised(

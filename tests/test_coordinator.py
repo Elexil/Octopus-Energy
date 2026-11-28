@@ -29,14 +29,21 @@ from custom_components.octopus_energy_de.const import (
     DOMAIN,
 )
 from custom_components.octopus_energy_de.coordinator import (
+    CONSUMPTION_ERROR,
+    CONSUMPTION_NO_DATA,
+    CONSUMPTION_OK,
+    CONSUMPTION_SKIPPED_NO_SMART_METER,
     ConsumptionSummary,
     hourly_buckets,
+    redact_digits,
+    short_malo,
     summarize,
 )
 
 from .conftest import (
     ACCOUNT_NUMBER,
     ELEC_MALO,
+    GAS_MALO,
     NOW,
     build_account,
     build_measurements,
@@ -369,6 +376,133 @@ async def test_consumption_empty_result(
     assert today.attributes["unit_of_measurement"] == "kWh"
     last = hass.states.get(entity_id(hass, "last_reading", ELEC_MALO))
     assert last.state == "unknown"
+
+
+# ------------------------------------------------------------ consumption status
+
+
+def test_status_helpers() -> None:
+    assert short_malo(ELEC_MALO) == "...7890"
+    assert redact_digits("MaLo 51234567890 / KT-CT-4321 / 12345") == (
+        "MaLo **REDACTED** / KT-CT-4321 / 12345"
+    )
+
+
+async def test_consumption_status_ok_and_skipped(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to(NOW)
+    await setup_integration(hass, mock_config_entry)
+    status = mock_config_entry.runtime_data.consumption.status
+    assert list(status) == [ELEC_MALO, GAS_MALO]
+
+    elec = status[ELEC_MALO]
+    assert elec["state"] == CONSUMPTION_OK
+    assert elec["utility"] == "electricity"
+    assert elec["measurements"] == len(build_measurements())
+    assert elec["error"] is None
+    assert elec["fetched_from"] == datetime.fromisoformat("2026-10-29T10:00:00+01:00")
+    assert elec["fetched_to"] == datetime.fromisoformat(NOW)
+    assert elec["last_statistic_start"] is None
+
+    assert status[GAS_MALO] == {
+        "utility": "gas",
+        "state": CONSUMPTION_SKIPPED_NO_SMART_METER,
+        "meters": [{"meter_type": "CONVENTIONAL", "should_receive_smart_meter_data": False}],
+    }
+
+    await _refresh_consumption(hass, mock_config_entry, freezer, "2026-11-28T10:31:00+00:00")
+    assert status is not mock_config_entry.runtime_data.consumption.status
+    refreshed = mock_config_entry.runtime_data.consumption.status[ELEC_MALO]
+    assert refreshed["last_statistic_start"] is not None
+
+
+async def test_consumption_status_no_data_logged_once(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    freezer.move_to(NOW)
+    mock_client.async_get_measurements.return_value = []
+    with caplog.at_level("DEBUG", logger="custom_components.octopus_energy_de.coordinator"):
+        await setup_integration(hass, mock_config_entry)
+        await _refresh_consumption(hass, mock_config_entry, freezer, "2026-11-28T10:31:00+00:00")
+
+    status = mock_config_entry.runtime_data.consumption.status[ELEC_MALO]
+    assert status["state"] == CONSUMPTION_NO_DATA
+    assert status["measurements"] == 0
+    records = [r for r in caplog.records if "no consumption" in r.getMessage()]
+    assert [r.levelname for r in records] == ["INFO", "DEBUG"]
+    ours = [r for r in caplog.records if r.name.startswith("custom_components.octopus_energy_de")]
+    assert all(ELEC_MALO not in r.getMessage() for r in ours)
+    assert "...7890" in records[0].getMessage()
+    skipped = [r for r in caplog.records if "no smart meter" in r.getMessage()]
+    assert [r.levelname for r in skipped] == ["INFO", "DEBUG"]
+
+
+async def test_consumption_status_error_with_code(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    freezer.move_to(NOW)
+    mock_client.async_get_measurements.side_effect = OctopusApiError(
+        f"No measurements for {ELEC_MALO}", "KT-CT-4301"
+    )
+    with caplog.at_level("INFO", logger="custom_components.octopus_energy_de.coordinator"):
+        await setup_integration(hass, mock_config_entry)
+
+    status = mock_config_entry.runtime_data.consumption.status[ELEC_MALO]
+    assert status["state"] == CONSUMPTION_ERROR
+    assert status["error"] == "KT-CT-4301: No measurements for **REDACTED**"
+    assert status["measurements"] == 0
+    ours = [
+        r.getMessage()
+        for r in caplog.records
+        if r.name.startswith("custom_components.octopus_energy_de")
+    ]
+    assert ours
+    assert all(ELEC_MALO not in message for message in ours)
+    assert any("KT-CT-4301" in message for message in ours)
+
+
+async def test_consumption_status_error_without_code(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to(NOW)
+    mock_client.async_get_measurements.side_effect = OctopusConnectionError()
+    await setup_integration(hass, mock_config_entry)
+    status = mock_config_entry.runtime_data.consumption.status[ELEC_MALO]
+    assert status["state"] == CONSUMPTION_ERROR
+    assert status["error"] == "OctopusConnectionError"
+
+
+async def test_consumption_status_malo_without_meters(
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    account = build_account()
+    for malo in account.market_locations:
+        malo.meters = []
+    mock_client.async_get_account.side_effect = None
+    mock_client.async_get_account.return_value = account
+    freezer.move_to(NOW)
+    await setup_integration(hass, mock_config_entry)
+    status = mock_config_entry.runtime_data.consumption.status
+    assert status[GAS_MALO]["state"] == CONSUMPTION_OK
+    assert mock_client.async_get_measurements.call_count == 2
 
 
 async def test_unload(
