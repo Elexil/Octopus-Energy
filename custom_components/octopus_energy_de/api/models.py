@@ -10,9 +10,23 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final
+from zoneinfo import ZoneInfo
 
 CENT = Decimal(100)
+# Time-of-use windows are defined in German local time, independent of the HA time zone.
+TARIFF_TIMEZONE: Final = "Europe/Berlin"
+_TARIFF_TZ: Final = ZoneInfo(TARIFF_TIMEZONE)
+
+
+def tariff_local_time(at: datetime) -> time:
+    """Return the wall-clock time of ``at`` in the tariff time zone (Europe/Berlin).
+
+    Naive datetimes are assumed to already be in tariff local time.
+    """
+    if at.tzinfo is None:
+        return at.time()
+    return at.astimezone(_TARIFF_TZ).time()
 
 
 class Utility(StrEnum):
@@ -107,8 +121,14 @@ class TimeOfUseRate:
     net_eur_per_kwh: Decimal | None
     windows: list[tuple[time, time]] = field(default_factory=list)
 
-    def is_active(self, at: time) -> bool:
-        """Return True if ``at`` lies in one of the activation windows."""
+    def is_active(self, at: time | datetime) -> bool:
+        """Return True if ``at`` lies in one of the activation windows.
+
+        A ``datetime`` is converted to tariff local time first; a bare ``time`` is taken
+        as tariff local time.
+        """
+        if isinstance(at, datetime):
+            at = tariff_local_time(at)
         for start, end in self.windows:
             if start == end:
                 return True
@@ -188,7 +208,7 @@ class Agreement:
             if slot.start <= at < slot.end:
                 return slot.gross_eur_per_kwh
         if self.tou_rates:
-            local = at.time()
+            local = tariff_local_time(at)
             for rate in self.tou_rates:
                 if rate.is_active(local):
                     return rate.gross_eur_per_kwh
@@ -196,7 +216,7 @@ class Agreement:
 
     def current_timeslot(self, at: datetime) -> str | None:
         """Return the active time-of-use timeslot name, if any."""
-        local = at.time()
+        local = tariff_local_time(at)
         for rate in self.tou_rates:
             if rate.is_active(local):
                 return rate.name

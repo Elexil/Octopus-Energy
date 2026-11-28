@@ -2,13 +2,12 @@
 name = "octopus-energy-de"
 version = "0.1.0"
 description = "Home Assistant custom integration for Octopus Energy Germany"
-requires-python = ">=3.14"
+requires-python = ">=3.14.2"
 license = "MIT"
 
 [dependency-groups]
 dev = [
   "pytest-homeassistant-custom-component==0.13.375",
-  "aioresponses>=0.7.8",
   "graphql-core>=3.2",
   "ruff>=0.14",
   "mypy>=1.18",

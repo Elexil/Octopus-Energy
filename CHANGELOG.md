@@ -1,0 +1,54 @@
+# Changelog
+
+Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokumentiert.
+
+Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
+und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
+
+## [Unreleased]
+
+### Fixed
+
+- Zeitvariable Tarife (HT/NT): Die Zeitfenster werden jetzt immer in deutscher Ortszeit
+  (Europe/Berlin) ausgewertet, unabhängig von der in Home Assistant eingestellten Zeitzone.
+  Betrifft den Sensor „Arbeitspreis“ (Zustand und Attribut `timeslot`) und die Kostenstatistik.
+- Verbrauchsdaten: Liefert die API beim Blättern dieselbe Seite erneut (Cursor wiederholt sich),
+  werden die Messwerte nicht mehr doppelt übernommen; zusätzlich wird je Messintervall nur ein
+  Wert verwendet. Zuvor konnten Verbrauch und Statistiken verdoppelt werden.
+
+### Changed
+
+- Gerätenamen werden übersetzt und in der Sprache von Home Assistant angezeigt (Deutsch
+  unverändert „Octopus Konto/Strom/Gas …“, Englisch „Octopus account/electricity/gas …“).
+  Das Gerätemodell ist jetzt sprachneutral („Customer account“, „Electricity supply point (MaLo)“,
+  „Gas supply point (MaLo)“). Unique IDs und Gerätekennungen bleiben unverändert.
+- Grundpreis: neues Attribut `price_type` (`gross`/`net`) zeigt, ob der Zustand der Brutto- oder
+  (mangels Bruttopreis) der Nettopreis ist.
+- Entwicklung: ungenutzte, mit der installierten aiohttp-Version inkompatible Abhängigkeit
+  `aioresponses` aus der Dev-Gruppe entfernt (`uv.lock` aktualisiert).
+- README: Verbrauchssensoren werden auch angelegt, wenn die API für eine Marktlokation keinen
+  Zähler meldet.
+
+## [0.1.0] - 2026-11-28
+
+### Added
+
+- Erste Version der Integration „Octopus Energy Deutschland“ (`octopus_energy_de`).
+- Einrichtung über die Oberfläche mit E-Mail-Adresse und Passwort; erneute Authentifizierung
+  und Neukonfiguration der Zugangsdaten.
+- Automatische Erkennung aller Kundenkonten und Strom-/Gas-Marktlokationen eines Logins,
+  je ein Gerät pro Konto und pro Marktlokation.
+- Kontosensoren: Kontostand (mit Ledger-Details), Abschlag (mit Details zum Abschlagsplan),
+  Betrag und Datum der letzten Rechnung.
+- Tarifsensoren je Marktlokation: Arbeitspreis (inkl. zeitvariabler Tarife mit Zeitfenstern
+  und dynamischer Tarife mit Preisvorschau), Grundpreis, Tarif, geschätzter Jahresverbrauch
+  (Diagnose) und Zählernummer (Diagnose, standardmäßig deaktiviert).
+- Smart-Meter-Sensoren: Verbrauch heute, Verbrauch gestern, letzte Zählerdaten (Diagnose).
+- Stündliche externe Statistiken für Verbrauch und Kosten
+  (`octopus_energy_de:<utility>_<malo>_consumption` / `_cost`) für das Energie-Dashboard,
+  mit Nachimport von bis zu 30 Tagen.
+- Diagnosedaten-Download mit geschwärzten persönlichen Daten.
+- Deutsche und englische Übersetzungen.
+
+[Unreleased]: https://github.com/elexil/Octopus-Energy/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/elexil/Octopus-Energy/releases/tag/v0.1.0

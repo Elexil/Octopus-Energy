@@ -9,8 +9,9 @@ Approach:
 - Read `CLAUDE.md` and `.sources/ha-devdocs/docs/development_testing.md` plus the quality-scale rules
   `config-flow-test-coverage.md` and `test-coverage.md`.
 - Tests live in `tests/`, use fixtures from `tests/conftest.py`, and mock the API at the
-  `OctopusGermanyClient` boundary for HA tests; test the client itself with `aioresponses`
-  (or a fake aiohttp session) against JSON fixtures in `tests/fixtures/`.
+  `OctopusGermanyClient` boundary for HA tests; test the client itself with the fake aiohttp session
+  (`FakeKraken` in `tests/test_api_client.py`; aioresponses is incompatible with the current aiohttp)
+  against JSON fixtures in `tests/fixtures/`.
 - Test through public HA interfaces (`hass.config_entries.async_setup`, flows via
   `hass.config_entries.flow`, states via `hass.states`) – not private attributes.
 - Cover: every config-flow step incl. errors, abort on duplicate, reauth, reconfigure;

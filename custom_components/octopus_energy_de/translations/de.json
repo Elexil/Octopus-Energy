@@ -50,12 +50,17 @@
       "wrong_account": "Die E-Mail-Adresse muss zum eingerichteten Konto passen."
     }
   },
+  "device": {
+    "account": { "name": "Octopus Konto {account_number}" },
+    "electricity_supply": { "name": "Octopus Strom {malo}" },
+    "gas_supply": { "name": "Octopus Gas {malo}" }
+  },
   "entity": {
     "sensor": {
       "balance": { "name": "Kontostand" },
       "payment_amount": { "name": "Abschlag" },
       "latest_bill_amount": { "name": "Letzte Rechnung" },
-      "latest_bill_date": { "name": "Datum letzte Rechnung" },
+      "latest_bill_date": { "name": "Datum der letzten Rechnung" },
       "unit_rate": { "name": "Arbeitspreis" },
       "standing_charge": { "name": "Grundpreis" },
       "tariff": { "name": "Tarif" },

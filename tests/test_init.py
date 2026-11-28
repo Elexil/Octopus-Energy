@@ -8,6 +8,8 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from .conftest import entity_id
+
 
 async def test_setup_and_unload(
     hass: HomeAssistant,
@@ -20,7 +22,7 @@ async def test_setup_and_unload(
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.LOADED
 
-    balance = hass.states.get("sensor.octopus_konto_a_1234abcd_account_balance")
+    balance = hass.states.get(entity_id(hass, "balance"))
     assert balance is not None
     assert float(balance.state) == 98.45
 

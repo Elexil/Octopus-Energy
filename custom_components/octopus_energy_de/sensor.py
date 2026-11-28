@@ -141,14 +141,18 @@ def _rate_attrs(_: MarketLocation, agreement: Agreement | None, now: datetime) -
     if agreement is None:
         return {}
     attrs: dict[str, Any] = {
-        "net_rate": float(agreement.net_eur_per_kwh) if agreement.net_eur_per_kwh else None,
+        "net_rate": float(agreement.net_eur_per_kwh)
+        if agreement.net_eur_per_kwh is not None
+        else None,
         "timeslot": agreement.current_timeslot(now),
     }
     if agreement.tou_rates:
         attrs["timeslots"] = [
             {
                 "name": rate.name,
-                "rate": float(rate.gross_eur_per_kwh) if rate.gross_eur_per_kwh else None,
+                "rate": float(rate.gross_eur_per_kwh)
+                if rate.gross_eur_per_kwh is not None
+                else None,
                 "windows": [f"{s:%H:%M}-{e:%H:%M}" for s, e in rate.windows],
             }
             for rate in agreement.tou_rates
@@ -164,6 +168,20 @@ def _rate_attrs(_: MarketLocation, agreement: Agreement | None, now: datetime) -
             if slot.end > now
         ]
     return attrs
+
+
+def _standing_charge_attrs(agreement: Agreement | None) -> dict[str, Any]:
+    """Net value and which price the state shows (gross, or net as fallback; as value_fn)."""
+    if agreement is None:
+        return {}
+    net = agreement.standing_charge_net_eur_month
+    if agreement.standing_charge_gross_eur_month:
+        price_type: str | None = "gross"
+    elif net is not None:
+        price_type = "net"
+    else:
+        price_type = None
+    return {"net": float(net) if net is not None else None, "price_type": price_type}
 
 
 TARIFF_SENSORS: tuple[TariffSensorDescription, ...] = (
@@ -183,15 +201,7 @@ TARIFF_SENSORS: tuple[TariffSensorDescription, ...] = (
         value_fn=lambda _m, a, _n: (
             (a.standing_charge_gross_eur_month or a.standing_charge_net_eur_month) if a else None
         ),
-        attrs_fn=lambda _m, a, _n: (
-            {
-                "net": float(a.standing_charge_net_eur_month)
-                if a.standing_charge_net_eur_month is not None
-                else None
-            }
-            if a
-            else {}
-        ),
+        attrs_fn=lambda _m, a, _n: _standing_charge_attrs(a),
     ),
     TariffSensorDescription(
         key="tariff",

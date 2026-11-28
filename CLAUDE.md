@@ -20,7 +20,7 @@ custom_components/octopus_energy_de/
   manifest.json  strings.json  translations/{de,en}.json  quality_scale.yaml
 tests/            # pytest-homeassistant-custom-component
   fixtures/       # anonymised API responses + kraken_schema.json (names only)
-scripts/          # schema_explorer.py, probe_api.py, fetch_sources.sh
+scripts/          # schema_explorer.py, probe_api.py, check_translations.py, fetch_sources.sh
 .sources/         # git-ignored reference material (run scripts/fetch_sources.sh)
 ```
 

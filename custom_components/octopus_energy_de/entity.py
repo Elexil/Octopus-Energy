@@ -15,9 +15,10 @@ def account_device(account_number: str) -> DeviceInfo:
     """Device representing the customer account."""
     return DeviceInfo(
         identifiers={(DOMAIN, account_number)},
-        name=f"Octopus Konto {account_number}",
+        translation_key="account",
+        translation_placeholders={"account_number": account_number},
         manufacturer=MANUFACTURER,
-        model="Kundenkonto",
+        model="Customer account",
         entry_type=DeviceEntryType.SERVICE,
         configuration_url="https://octopusenergy.de/dashboard",
     )
@@ -25,13 +26,14 @@ def account_device(account_number: str) -> DeviceInfo:
 
 def malo_device(account_number: str, malo: MarketLocation) -> DeviceInfo:
     """Device representing one Marktlokation (electricity or gas supply)."""
-    label = "Strom" if malo.utility is Utility.ELECTRICITY else "Gas"
+    is_electricity = malo.utility is Utility.ELECTRICITY
     meter = next((m for m in malo.meters if m.number), None)
     return DeviceInfo(
         identifiers={(DOMAIN, f"{account_number}_{malo.malo_number}")},
-        name=f"Octopus {label} {malo.malo_number}",
+        translation_key="electricity_supply" if is_electricity else "gas_supply",
+        translation_placeholders={"malo": malo.malo_number},
         manufacturer=MANUFACTURER,
-        model=f"{label}-Marktlokation",
+        model="Electricity supply point (MaLo)" if is_electricity else "Gas supply point (MaLo)",
         serial_number=meter.number if meter else None,
         entry_type=DeviceEntryType.SERVICE,
     )

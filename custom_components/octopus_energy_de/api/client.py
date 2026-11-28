@@ -19,7 +19,7 @@ from .exceptions import (
     OctopusConnectionError,
     OctopusRateLimitError,
 )
-from .models import Account, Measurement, Utility, parse_measurements
+from .models import TARIFF_TIMEZONE, Account, Measurement, Utility, parse_measurements
 from .queries import (
     ACCOUNT_QUERY,
     BILLS_QUERY,
@@ -276,7 +276,7 @@ class OctopusGermanyClient:
         end: datetime,
         *,
         frequency: str = FREQUENCY_HOUR,
-        timezone: str = "Europe/Berlin",
+        timezone: str = TARIFF_TIMEZONE,
     ) -> list[Measurement]:
         """Fetch interval consumption for one market location (paginated)."""
         filter_key = "electricityFilters" if utility is Utility.ELECTRICITY else "gasFilters"
@@ -296,13 +296,20 @@ class OctopusGermanyClient:
             "endAt": end.isoformat(),
             "timezone": timezone,
         }
-        result: list[Measurement] = []
+        by_interval: dict[tuple[datetime, datetime], Measurement] = {}
+        seen_cursors: set[str] = set()
         for _ in range(MAX_MEASUREMENT_PAGES):
             data, _errors = await self.execute(MEASUREMENTS_QUERY, variables)
             items, cursor = parse_measurements(data)
-            result.extend(items)
-            if not cursor or cursor == variables["after"]:
+            if cursor is not None and (cursor == variables["after"] or cursor in seen_cursors):
+                # The API served a page we already have (cursor did not advance): stop
+                # without adding its items a second time.
                 break
+            for item in items:
+                # Defence against overlapping pages: one value per interval.
+                by_interval.setdefault((item.start, item.end), item)
+            if not cursor:
+                break
+            seen_cursors.add(cursor)
             variables["after"] = cursor
-        result.sort(key=lambda m: m.start)
-        return result
+        return sorted(by_interval.values(), key=lambda m: m.start)

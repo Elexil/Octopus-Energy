@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -77,3 +79,31 @@ def mock_client() -> Generator[AsyncMock]:
         client.async_get_account.side_effect = lambda *_a, **_k: build_account()
         client.async_get_measurements.return_value = build_measurements()
         yield client
+
+
+NOW = "2026-11-28T09:30:00+00:00"  # 10:30 in Europe/Berlin
+
+
+@pytest.fixture
+async def berlin(hass: HomeAssistant) -> None:
+    """Run Home Assistant in the German time zone."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+
+
+async def setup_integration(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Add and set up the config entry, including the background consumption refresh."""
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+ELEC_MALO = "51234567890"
+GAS_MALO = "59876543210"
+
+
+def entity_id(hass: HomeAssistant, key: str, malo: str | None = None) -> str:
+    """Look up a sensor entity id by its unique id."""
+    scope = f"{ACCOUNT_NUMBER}_{malo}" if malo else ACCOUNT_NUMBER
+    found = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{scope}_{key}")
+    assert found is not None, f"no entity for {scope}_{key}"
+    return found

@@ -50,6 +50,17 @@
       "wrong_account": "The e-mail address must match the configured account."
     }
   },
+  "device": {
+    "account": {
+      "name": "Octopus account {account_number}"
+    },
+    "electricity_supply": {
+      "name": "Octopus electricity {malo}"
+    },
+    "gas_supply": {
+      "name": "Octopus gas {malo}"
+    }
+  },
   "entity": {
     "sensor": {
       "balance": {

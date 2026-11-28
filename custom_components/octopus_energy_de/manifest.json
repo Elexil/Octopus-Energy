@@ -1,7 +1,6 @@
 {
   "domain": "octopus_energy_de",
   "name": "Octopus Energy Deutschland",
-  "after_dependencies": ["recorder"],
   "codeowners": ["@elexil"],
   "config_flow": true,
   "dependencies": ["recorder"],
