@@ -183,28 +183,33 @@
   },
   "services": {
     "submit_meter_reading": {
-      "name": "Submit meter reading",
-      "description": "Submits a meter reading to Octopus Energy. Submitted readings are used for billing.",
+      "name": "Report meter reading",
+      "description": "Sends a meter reading to Octopus Energy. Only the supply point and the reading are required. Submitted readings are used for billing.",
       "fields": {
         "device_id": {
           "name": "Supply point",
-          "description": "The electricity or gas supply point (MaLo device) whose meter was read."
+          "description": "Required. The electricity or gas supply point (device “Octopus electricity …” / “Octopus gas …”). Account, meter and register are determined automatically."
         },
         "value": {
           "name": "Meter reading",
-          "description": "The reading shown on the meter (kWh for electricity, m³ for gas)."
+          "description": "Required. The reading shown on the meter (kWh for electricity, m³ for gas)."
         },
         "register": {
           "name": "Register",
-          "description": "OBIS code of the register, e.g. 1-0:1.8.0. Optional if the meter has only one known register."
+          "description": "Optional, only for meters with several registers (e.g. HT/NT): OBIS code such as 1-0:1.8.1."
         },
         "reading_date": {
           "name": "Reading date",
-          "description": "Date of the reading. Defaults to today."
+          "description": "Optional. Default: today."
         },
         "meter_id": {
-          "name": "Meter",
-          "description": "Meter ID or meter number. Only needed if the supply point has several meters."
+          "name": "Meter ID",
+          "description": "Optional, only if several meters belong to the supply point."
+        }
+      },
+      "sections": {
+        "advanced": {
+          "name": "Advanced (only for several meters or registers)"
         }
       }
     }

@@ -13,6 +13,9 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 
 - Integrations-Symbol: Octopus-Energy-Maskottchen statt des neutralen Blitz-Symbols
   (Bilddateien aus dem Home-Assistant-Brands-Repository).
+- Aktion „Zählerstand melden“ vereinfacht: Sichtbar sind nur Marktlokation, Zählerstand und
+  Ablesedatum. Zählwerk und Zähler-ID stehen in einem eingeklappten Abschnitt „Erweitert“; alle
+  Feldbeschreibungen nennen klar „Pflichtfeld“ bzw. „Optional“.
 
 ## [0.2.1] - 2026-11-28
 

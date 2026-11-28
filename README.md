@@ -216,9 +216,9 @@ Abrechnung verwendet** – prüfe den Wert vor dem Melden.
 | --- | --- | --- |
 | `device_id` | ja | Gerät der Marktlokation („Octopus Strom …“ bzw. „Octopus Gas …“). Die Auswahl zeigt nur diese Geräte, nicht das Konto. Zähler und Zählwerk werden automatisch gewählt, wenn es nur einen bzw. eines gibt. |
 | `value` | ja | Zählerstand wie am Zähler angezeigt (Strom in kWh, Gas in m³), größer als 0. |
-| `register` | nein | OBIS-Kennzahl des Zählwerks, z. B. `1-0:1.8.0`. Standard: das einzige bekannte Zählwerk des Zählers; sind noch keine Zählerstände bekannt, bei Strom `1-0:1.8.0`. Bei mehreren Zählwerken (HT/NT) oder Gas ohne bekannte Zählerstände erforderlich. |
+| `register` | nein (unter „Erweitert“) | OBIS-Kennzahl des Zählwerks, z. B. `1-0:1.8.0`. Standard: das einzige bekannte Zählwerk des Zählers; sind noch keine Zählerstände bekannt, bei Strom `1-0:1.8.0`. Bei mehreren Zählwerken (HT/NT) oder Gas ohne bekannte Zählerstände erforderlich. |
 | `reading_date` | nein | Ablesedatum (nicht in der Zukunft). Standard: heute. |
-| `meter_id` | nein | Zähler-ID oder Zählernummer; nur nötig, wenn die Marktlokation mehrere Zähler hat. |
+| `meter_id` | nein (unter „Erweitert“) | Zähler-ID oder Zählernummer; nur nötig, wenn die Marktlokation mehrere Zähler hat. |
 
 Vor dem Senden wird geprüft, dass der Wert nicht kleiner ist als der letzte bekannte Zählerstand
 desselben Zählwerks (außer bei einem Ablesedatum vor diesem Zählerstand). Fehler der API (z. B.

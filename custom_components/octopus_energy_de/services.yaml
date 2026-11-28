@@ -18,16 +18,21 @@ submit_meter_reading:
           max: 999999999
           step: any
           mode: box
-    register:
-      required: false
-      example: "1-0:1.8.0"
-      selector:
-        text:
     reading_date:
       required: false
       selector:
         date:
-    meter_id:
-      required: false
-      selector:
-        text:
+    # Only needed for meters with several registers (HT/NT) or several meters per supply
+    # point; collapsed so the default form shows just the essentials.
+    advanced:
+      collapsed: true
+      fields:
+        register:
+          required: false
+          example: "1-0:1.8.0"
+          selector:
+            text:
+        meter_id:
+          required: false
+          selector:
+            text:

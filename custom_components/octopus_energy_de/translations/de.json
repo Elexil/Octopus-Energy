@@ -184,27 +184,32 @@
   "services": {
     "submit_meter_reading": {
       "name": "Zählerstand melden",
-      "description": "Meldet einen Zählerstand an Octopus Energy. Gemeldete Zählerstände werden für die Abrechnung verwendet.",
+      "description": "Meldet einen Zählerstand an Octopus Energy. Nötig sind nur Marktlokation und Zählerstand. Gemeldete Zählerstände werden für die Abrechnung verwendet.",
       "fields": {
         "device_id": {
           "name": "Marktlokation",
-          "description": "Die Strom- oder Gas-Marktlokation (Gerät), deren Zähler abgelesen wurde."
+          "description": "Pflichtfeld. Die Strom- oder Gas-Marktlokation (Gerät „Octopus Strom …“ / „Octopus Gas …“). Konto, Zähler und Zählwerk werden automatisch bestimmt."
         },
         "value": {
           "name": "Zählerstand",
-          "description": "Der am Zähler angezeigte Stand (kWh bei Strom, m³ bei Gas)."
+          "description": "Pflichtfeld. Der am Zähler angezeigte Stand (kWh bei Strom, m³ bei Gas)."
         },
         "register": {
           "name": "Zählwerk",
-          "description": "OBIS-Kennzahl des Zählwerks, z. B. 1-0:1.8.0. Optional, wenn für den Zähler nur ein Zählwerk bekannt ist."
+          "description": "Optional, nur bei Zählern mit mehreren Zählwerken (z. B. HT/NT): OBIS-Kennzahl wie 1-0:1.8.1."
         },
         "reading_date": {
           "name": "Ablesedatum",
-          "description": "Datum der Ablesung. Standard: heute."
+          "description": "Optional. Standard: heute."
         },
         "meter_id": {
-          "name": "Zähler",
-          "description": "Zähler-ID oder Zählernummer. Nur nötig, wenn die Marktlokation mehrere Zähler hat."
+          "name": "Zähler-ID",
+          "description": "Optional, nur wenn zur Marktlokation mehrere Zähler gehören."
+        }
+      },
+      "sections": {
+        "advanced": {
+          "name": "Erweitert (nur bei mehreren Zählern oder Zählwerken)"
         }
       }
     }
