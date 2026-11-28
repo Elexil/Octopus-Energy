@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import logging
+import re
+from typing import Any, Final
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -17,6 +19,7 @@ from .api import (
     Account,
     MarketLocation,
     Measurement,
+    OctopusApiError,
     OctopusAuthError,
     OctopusError,
     OctopusGermanyClient,
@@ -147,6 +150,35 @@ def summarize(hourly: list[Measurement], today: date) -> ConsumptionSummary:
     return summary
 
 
+# Values of ``OctopusConsumptionCoordinator.status[malo]["state"]``.
+CONSUMPTION_OK: Final = "ok"
+CONSUMPTION_NO_DATA: Final = "no_data"
+CONSUMPTION_ERROR: Final = "error"
+CONSUMPTION_SKIPPED_NO_SMART_METER: Final = "skipped_no_smart_meter"
+
+
+def short_malo(malo_number: str) -> str:
+    """Return a log-safe reference to a MaLo (last four characters only)."""
+    return f"...{malo_number[-4:]}"
+
+
+_LONG_DIGITS: Final = re.compile(r"\d{6,}")
+
+
+def redact_digits(text: str) -> str:
+    """Mask digit runs of length >= 6 (MaLo, meter or account numbers) in free text."""
+    return _LONG_DIGITS.sub("**REDACTED**", text)
+
+
+def _error_text(err: OctopusError) -> str:
+    """Return a redacted error message including the Kraken error code, if any."""
+    code = err.code if isinstance(err, OctopusApiError) else None
+    text = str(err) or type(err).__name__
+    if code is not None and code not in text:
+        text = f"{code}: {text}"
+    return redact_digits(text)
+
+
 class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionSummary]]):
     """Fetch smart-meter interval data and feed the long-term statistics."""
 
@@ -169,20 +201,56 @@ class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionS
         )
         self.client = client
         self.account = account
+        # Per-MaLo outcome of the last refresh, keyed by MaLo number (see diagnostics).
+        self.status: dict[str, dict[str, Any]] = {}
+        self._reported: set[str] = set()
 
     def _market_locations(self) -> list[tuple[Account, MarketLocation]]:
         return [
             (account, malo)
             for account in (self.account.data or {}).values()
             for malo in account.market_locations
-            if malo.has_smart_meter or not malo.meters
         ]
+
+    def _report(self, malo: MarketLocation, message: str, *args: object) -> None:
+        """Log a consumption problem at INFO once per MaLo, at DEBUG afterwards."""
+        level = logging.DEBUG if malo.malo_number in self._reported else logging.INFO
+        self._reported.add(malo.malo_number)
+        _LOGGER.log(level, message, malo.utility.value, short_malo(malo.malo_number), *args)
 
     async def _async_update_data(self) -> dict[str, ConsumptionSummary]:
         """Fetch interval data for every smart-meter market location."""
         now = dt_util.now()
         result: dict[str, ConsumptionSummary] = {}
+        status: dict[str, dict[str, Any]] = {}
+        try:
+            await self._update_market_locations(now, result, status)
+        finally:
+            self.status = status
+        return result
+
+    async def _update_market_locations(
+        self,
+        now: datetime,
+        result: dict[str, ConsumptionSummary],
+        status: dict[str, dict[str, Any]],
+    ) -> None:
         for _account, malo in self._market_locations():
+            entry: dict[str, Any] = {"utility": malo.utility.value}
+            status[malo.malo_number] = entry
+            if malo.meters and not malo.has_smart_meter:
+                entry["state"] = CONSUMPTION_SKIPPED_NO_SMART_METER
+                entry["meters"] = [
+                    {"meter_type": meter.meter_type, "should_receive_smart_meter_data": meter.is_smart}
+                    for meter in malo.meters
+                ]
+                self._report(
+                    malo,
+                    "Skipping consumption for %s MaLo %s: the API reports no smart meter "
+                    "(meter types: %s)",
+                    ", ".join(str(meter.meter_type) for meter in malo.meters),
+                )
+                continue
             last_start = await async_last_statistic_start(self.hass, malo)
             fetch_from = now - timedelta(days=CONSUMPTION_REFRESH_DAYS)
             if last_start is None:
@@ -190,6 +258,13 @@ class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionS
             elif last_start < fetch_from:
                 fetch_from = max(last_start, now - timedelta(days=CONSUMPTION_INITIAL_DAYS))
             fetch_from = fetch_from.replace(minute=0, second=0, microsecond=0)
+            entry.update(
+                fetched_from=fetch_from,
+                fetched_to=now,
+                last_statistic_start=last_start,
+                measurements=0,
+                error=None,
+            )
             try:
                 raw = await self.client.async_get_measurements(
                     malo.property_id,
@@ -204,10 +279,23 @@ class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionS
                     translation_domain=DOMAIN, translation_key="auth_failed"
                 ) from err
             except OctopusError as err:
-                _LOGGER.debug("No consumption for %s: %s", malo.malo_number, err)
+                entry["state"] = CONSUMPTION_ERROR
+                entry["error"] = _error_text(err)
+                self._report(
+                    malo, "Fetching consumption for %s MaLo %s failed: %s", entry["error"]
+                )
                 continue
+            entry["measurements"] = len(raw)
             hourly = hourly_buckets(raw)
             result[malo.malo_number] = summarize(hourly, now.date())
             if hourly:
+                entry["state"] = CONSUMPTION_OK
                 await async_import_consumption_statistics(self.hass, malo, hourly, last_start)
-        return result
+            else:
+                entry["state"] = CONSUMPTION_NO_DATA
+                self._report(
+                    malo,
+                    "The API returned no consumption for %s MaLo %s between %s and %s",
+                    fetch_from.isoformat(),
+                    now.isoformat(),
+                )

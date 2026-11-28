@@ -152,6 +152,7 @@ def test_account_parsing_full() -> None:
     assert account.bills[0] == Bill(
         id="b1",
         bill_type="STATEMENT",
+        type_name="StatementType",
         from_date=date(2025, 1, 1),
         to_date=date(2025, 12, 31),
         issued_date=date(2026, 1, 10),
@@ -159,6 +160,40 @@ def test_account_parsing_full() -> None:
         total_gross_eur=Decimal(1100),
         closing_balance_eur=Decimal(-15),
     )
+
+
+def test_bill_amounts_for_all_bill_types() -> None:
+    account = Account(number="A-1")
+    account.apply_bills(load_fixture("bills_mixed.json")["data"]["account"])
+    by_id = {bill.id: bill for bill in account.bills}
+
+    invoice = by_id["inv1"]
+    assert invoice.type_name == "InvoiceType"
+    assert invoice.total_gross_eur == Decimal("85.50")
+    assert invoice.closing_balance_eur is None
+
+    period = by_id["pbd1"]
+    assert period.type_name == "PeriodBasedDocumentType"
+    assert period.total_gross_eur == Decimal("1234.56")
+    assert period.closing_balance_eur == Decimal("-23.45")
+
+    assert by_id["pk1"].total_gross_eur == Decimal(999)
+    collective = by_id["cb1"]
+    assert collective.type_name == "CollectiveBillType"
+    assert collective.total_gross_eur is None
+    assert account.latest_bill is period
+
+
+def test_bill_prefers_total_charges_and_tolerates_missing_type() -> None:
+    bill = Bill.from_api(
+        {"id": 1, "grossAmount": 500, "totalCharges": {"grossTotal": 700}, "issuedDate": None}
+    )
+    assert bill.total_gross_eur == Decimal(7)
+    assert bill.type_name is None
+    fallback = Bill.from_api({"grossAmount": 500, "totalCharges": {"grossTotal": None}})
+    assert fallback.total_gross_eur == Decimal(5)
+    malformed = Bill.from_api({"totalCharges": "x"})
+    assert malformed.total_gross_eur is None
 
 
 def test_account_empty_and_malformed() -> None:

@@ -30,6 +30,7 @@ from custom_components.octopus_energy_de.api.client import (
 from custom_components.octopus_energy_de.api.queries import (
     ACCOUNT_QUERY,
     BILLS_QUERY,
+    BILLS_QUERY_BASIC,
     GRAPHQL_URL,
     LOGIN_MUTATION,
     MEASUREMENTS_QUERY,
@@ -608,6 +609,101 @@ async def test_get_account_without_electricity_skips_forecast(
     assert RATE_FORECAST_QUERY not in queries
     assert queries[1:] == [ACCOUNT_QUERY, PAYMENT_SCHEDULES_QUERY, BILLS_QUERY]
     assert [m.utility for m in account.market_locations] == [Utility.GAS]
+
+
+_VALIDATION_ERROR = {
+    "errors": [
+        {
+            "message": 'Cannot query field "grossAmount" on type "PreKrakenBillType".',
+            "extensions": {"errorCode": "KT-CT-1000"},
+        }
+    ]
+}
+
+
+async def test_get_account_bills_invoice_and_period_based(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    account_json = load_fixture("account.json")
+    account_json["data"]["account"]["allProperties"][0]["electricityMalos"] = []
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=account_json)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("bills_mixed.json"))
+
+    account = await client.async_get_account(ACCOUNT_NUMBER)
+
+    latest = account.latest_bill
+    assert latest is not None
+    assert latest.type_name == "PeriodBasedDocumentType"
+    assert float(latest.total_gross_eur or 0) == 1234.56
+    assert {b.id: b.total_gross_eur is not None for b in account.bills} == {
+        "inv1": True,
+        "pbd1": True,
+        "pk1": True,
+        "cb1": False,
+    }
+
+
+async def test_get_account_bills_fallback_to_basic_query(
+    client: OctopusGermanyClient, mocked: FakeKraken, caplog: pytest.LogCaptureFixture
+) -> None:
+    account_json = load_fixture("account.json")
+    account_json["data"]["account"]["allProperties"][0]["electricityMalos"] = []
+    basic = load_fixture("bills.json")
+    for edge in basic["data"]["account"]["bills"]["edges"]:
+        node = edge["node"]
+        for key in ("paymentDueDate", "closingBalance", "totalCharges"):
+            node.pop(key)
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=account_json)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
+    mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)
+    mocked.add(GRAPHQL_URL, payload=basic)
+
+    with caplog.at_level("DEBUG", logger="custom_components.octopus_energy_de.api.client"):
+        account = await client.async_get_account(ACCOUNT_NUMBER)
+
+    queries = [c["query"] for c in _calls(mocked)]
+    assert queries[-2:] == [BILLS_QUERY, BILLS_QUERY_BASIC]
+    latest = account.latest_bill
+    assert latest is not None
+    assert latest.issued_date == date(2026, 1, 10)
+    assert latest.total_gross_eur is None
+    assert "retrying without amounts" in caplog.text
+
+
+async def test_get_account_bills_fallback_also_fails(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    account_json = load_fixture("account.json")
+    account_json["data"]["account"]["allProperties"][0]["electricityMalos"] = []
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=account_json)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
+    mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)
+    mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)
+
+    account = await client.async_get_account(ACCOUNT_NUMBER)
+
+    assert account.bills == []
+    assert len(_calls(mocked)) == 5
+
+
+async def test_get_account_bills_rate_limited_no_fallback(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    account_json = load_fixture("account.json")
+    account_json["data"]["account"]["allProperties"][0]["electricityMalos"] = []
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=account_json)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("rate_limited.json"))
+
+    account = await client.async_get_account(ACCOUNT_NUMBER)
+
+    assert account.bills == []
+    assert _calls(mocked)[-1]["query"] == BILLS_QUERY
 
 
 async def test_get_account_not_found(client: OctopusGermanyClient, mocked: FakeKraken) -> None:

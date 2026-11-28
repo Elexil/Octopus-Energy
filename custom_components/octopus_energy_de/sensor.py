@@ -70,6 +70,7 @@ def _bill_attrs(account: Account) -> dict[str, Any]:
         return {}
     return {
         "bill_type": bill.bill_type,
+        "document_type": bill.type_name,
         "issued_date": _iso(bill.issued_date),
         "from_date": _iso(bill.from_date),
         "to_date": _iso(bill.to_date),

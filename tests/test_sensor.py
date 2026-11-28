@@ -123,6 +123,7 @@ async def test_account_sensors(
     assert float(bill.state) == 1100.0
     for key, value in {
         "bill_type": "STATEMENT",
+        "document_type": "StatementType",
         "issued_date": "2026-01-10",
         "from_date": "2025-01-01",
         "to_date": "2025-12-31",

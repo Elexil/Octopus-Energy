@@ -179,12 +179,17 @@ query PaymentSchedules($accountNumber: String!) {
 """
 
 # UNVERIFIED: ordering of `bills` (client sorts by issuedDate itself).
+# Amounts come from the concrete ``BillInterface`` implementations. The snapshot only confirms
+# the field names, not their types; InvoiceType/PreKrakenBillType ``grossAmount`` are assumed
+# to be minor units (UNVERIFIED for PreKrakenBillType). Should the live schema reject one of
+# the fragments, the client falls back to ``BILLS_QUERY_BASIC``.
 BILLS_QUERY = """
 query Bills($accountNumber: String!) {
   account(accountNumber: $accountNumber) {
     bills(first: 20) {
       edges {
         node {
+          __typename
           id
           billType
           fromDate
@@ -197,6 +202,38 @@ query Bills($accountNumber: String!) {
               grossTotal
             }
           }
+          ... on InvoiceType {
+            grossAmount
+          }
+          ... on PeriodBasedDocumentType {
+            closingBalance
+            totalCharges {
+              grossTotal
+            }
+          }
+          ... on PreKrakenBillType {
+            grossAmount
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+# Interface fields only: keeps the bill date working if ``BILLS_QUERY`` fails validation.
+BILLS_QUERY_BASIC = """
+query BillsBasic($accountNumber: String!) {
+  account(accountNumber: $accountNumber) {
+    bills(first: 20) {
+      edges {
+        node {
+          __typename
+          id
+          billType
+          fromDate
+          toDate
+          issuedDate
         }
       }
     }

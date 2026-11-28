@@ -5,6 +5,7 @@
         "edges": [
           {
             "node": {
+              "__typename": "StatementType",
               "id": "b1",
               "billType": "STATEMENT",
               "fromDate": "2025-01-01",
@@ -19,6 +20,7 @@
           },
           {
             "node": {
+              "__typename": "StatementType",
               "id": "b0",
               "billType": "STATEMENT",
               "fromDate": "2024-01-01",

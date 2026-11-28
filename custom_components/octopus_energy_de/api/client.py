@@ -23,6 +23,7 @@ from .models import TARIFF_TIMEZONE, Account, Measurement, Utility, parse_measur
 from .queries import (
     ACCOUNT_QUERY,
     BILLS_QUERY,
+    BILLS_QUERY_BASIC,
     GRAPHQL_URL,
     LOGIN_MUTATION,
     MEASUREMENTS_QUERY,
@@ -263,9 +264,22 @@ class OctopusGermanyClient:
             account.apply_forecast(forecast)
         if schedules := await self._optional("payment_schedules", PAYMENT_SCHEDULES_QUERY, number):
             account.apply_payment_schedules(schedules)
-        if bills := await self._optional("bills", BILLS_QUERY, number):
+        if bills := await self._get_bills(number):
             account.apply_bills(bills)
         return account
+
+    async def _get_bills(self, number: str) -> dict[str, Any] | None:
+        """Fetch bills with amounts; fall back to interface fields only on API errors."""
+        try:
+            data, _ = await self.execute(BILLS_QUERY, {"accountNumber": number})
+        except OctopusApiError as err:
+            _LOGGER.debug("Bills query with amounts failed (%s), retrying without amounts", err)
+            return await self._optional("bills", BILLS_QUERY_BASIC, number)
+        except OctopusRateLimitError as err:
+            _LOGGER.debug("Optional query bills failed for %s: %s", number, err)
+            return None
+        account = data.get("account")
+        return account if isinstance(account, dict) else None
 
     async def async_get_measurements(
         self,

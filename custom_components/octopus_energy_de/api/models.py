@@ -365,6 +365,7 @@ class Bill:
 
     id: str | None
     bill_type: str | None
+    type_name: str | None  # GraphQL ``__typename`` (StatementType, InvoiceType, ...)
     from_date: date | None
     to_date: date | None
     issued_date: date | None
@@ -375,15 +376,19 @@ class Bill:
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Bill:
         """Build from a ``BillInterface`` node."""
-        totals = data.get("totalCharges") or {}
+        totals = data.get("totalCharges")
+        gross = totals.get("grossTotal") if isinstance(totals, dict) else None
+        if gross is None:
+            gross = data.get("grossAmount")
         return cls(
             id=str(data["id"]) if data.get("id") is not None else None,
             bill_type=data.get("billType"),
+            type_name=data.get("__typename"),
             from_date=parse_date(data.get("fromDate")),
             to_date=parse_date(data.get("toDate")),
             issued_date=parse_date(data.get("issuedDate")),
             payment_due_date=parse_date(data.get("paymentDueDate")),
-            total_gross_eur=cents_to_eur(totals.get("grossTotal")),
+            total_gross_eur=cents_to_eur(gross),
             closing_balance_eur=cents_to_eur(data.get("closingBalance")),
         )
 
