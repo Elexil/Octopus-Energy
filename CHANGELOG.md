@@ -7,6 +7,18 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
+### Added
+
+- Sensor **„Datum letzter Zählerstand“** (Zeitstempel) je Zähler und Zählwerk, damit das
+  Ablesedatum direkt auf Dashboard-Karten angezeigt werden kann.
+
+### Changed
+
+- Aktion „Zählerstand melden“: Die Geräteauswahl zeigt nur noch Strom- und Gas-Marktlokationen,
+  nicht mehr das Kundenkonto.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
@@ -78,6 +90,7 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 - Diagnosedaten-Download mit geschwärzten persönlichen Daten.
 - Deutsche und englische Übersetzungen.
 
-[Unreleased]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Elexil/Octopus-Energy/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Elexil/Octopus-Energy/releases/tag/v0.1.0

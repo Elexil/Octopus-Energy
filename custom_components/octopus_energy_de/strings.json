@@ -51,51 +51,135 @@
     }
   },
   "device": {
-    "account": { "name": "Octopus account {account_number}" },
-    "electricity_supply": { "name": "Octopus electricity {malo}" },
-    "gas_supply": { "name": "Octopus gas {malo}" }
+    "account": {
+      "name": "Octopus account {account_number}"
+    },
+    "electricity_supply": {
+      "name": "Octopus electricity {malo}"
+    },
+    "gas_supply": {
+      "name": "Octopus gas {malo}"
+    }
   },
   "entity": {
     "sensor": {
-      "balance": { "name": "Account balance" },
-      "payment_amount": { "name": "Payment amount" },
-      "latest_bill_amount": { "name": "Latest bill amount" },
-      "latest_bill_date": { "name": "Latest bill date" },
-      "unit_rate": { "name": "Unit rate" },
-      "standing_charge": { "name": "Standing charge" },
-      "tariff": { "name": "Tariff" },
-      "reference_consumption": { "name": "Estimated annual consumption" },
-      "meter_number": { "name": "Meter number" },
-      "consumption_today": { "name": "Consumption today" },
-      "consumption_yesterday": { "name": "Consumption yesterday" },
-      "last_reading": { "name": "Last meter data" },
-      "meter_reading": { "name": "Latest meter reading {register}" },
-      "meter_reading_single": { "name": "Latest meter reading" }
+      "balance": {
+        "name": "Account balance"
+      },
+      "payment_amount": {
+        "name": "Payment amount"
+      },
+      "latest_bill_amount": {
+        "name": "Latest bill amount"
+      },
+      "latest_bill_date": {
+        "name": "Latest bill date"
+      },
+      "unit_rate": {
+        "name": "Unit rate"
+      },
+      "standing_charge": {
+        "name": "Standing charge"
+      },
+      "tariff": {
+        "name": "Tariff"
+      },
+      "reference_consumption": {
+        "name": "Estimated annual consumption"
+      },
+      "meter_number": {
+        "name": "Meter number"
+      },
+      "consumption_today": {
+        "name": "Consumption today"
+      },
+      "consumption_yesterday": {
+        "name": "Consumption yesterday"
+      },
+      "last_reading": {
+        "name": "Last meter data"
+      },
+      "meter_reading": {
+        "name": "Latest meter reading {register}"
+      },
+      "meter_reading_single": {
+        "name": "Latest meter reading"
+      },
+      "meter_reading_date": {
+        "name": "Latest meter reading date {register}"
+      },
+      "meter_reading_single_date": {
+        "name": "Latest meter reading date"
+      }
     }
   },
   "exceptions": {
-    "auth_failed": { "message": "Authentication with Octopus Energy failed." },
-    "update_failed": { "message": "Error fetching data from Octopus Energy: {error}" },
-    "rate_limited": { "message": "Octopus Energy rate limit reached, retrying later." },
-    "no_accounts": { "message": "No customer account found for this login." },
-    "device_not_found": { "message": "The selected device does not belong to Octopus Energy Deutschland." },
-    "entry_not_loaded": { "message": "The Octopus Energy Deutschland entry of this device is not loaded." },
-    "device_not_supply_point": { "message": "Select an electricity or gas supply point (MaLo) device, not the account." },
-    "no_meter": { "message": "No meter is known for this supply point." },
-    "meter_not_found": { "message": "Meter {meter_id} was not found at this supply point." },
-    "meter_required": { "message": "This supply point has several meters; set the meter ID (one of: {meters})." },
-    "register_required": { "message": "Set the register (OBIS code); known registers: {registers}." },
-    "value_not_positive": { "message": "The meter reading must be greater than 0." },
-    "reading_date_in_future": { "message": "The reading date {reading_date} is in the future." },
-    "reading_lower_than_previous": { "message": "The reading {value} is lower than the last known reading {previous} of register {register} from {previous_date}." },
-    "submit_auth_failed": { "message": "Submitting the meter reading failed: authentication with Octopus Energy failed." },
-    "submit_rate_limited": { "message": "Submitting the meter reading failed: Octopus Energy rate limit reached. Please try again later." },
-    "submit_connection_error": { "message": "Submitting the meter reading failed: no response from Octopus Energy ({error}). Check in the Octopus app whether the reading arrived before submitting it again." },
-    "submit_meter_without_malo": { "message": "Octopus Energy rejected the meter reading: the meter is not linked to a supply point ({code})." },
-    "submit_rejected": { "message": "Octopus Energy rejected the meter reading ({code}): {error}" },
-    "submit_internal_error": { "message": "Octopus Energy reported an internal error while saving the meter reading ({code})." },
-    "submit_invalid_data": { "message": "Octopus Energy rejected the meter reading as invalid ({code}): {error}" },
-    "submit_failed": { "message": "Submitting the meter reading failed ({code}): {error}" }
+    "auth_failed": {
+      "message": "Authentication with Octopus Energy failed."
+    },
+    "update_failed": {
+      "message": "Error fetching data from Octopus Energy: {error}"
+    },
+    "rate_limited": {
+      "message": "Octopus Energy rate limit reached, retrying later."
+    },
+    "no_accounts": {
+      "message": "No customer account found for this login."
+    },
+    "device_not_found": {
+      "message": "The selected device does not belong to Octopus Energy Deutschland."
+    },
+    "entry_not_loaded": {
+      "message": "The Octopus Energy Deutschland entry of this device is not loaded."
+    },
+    "device_not_supply_point": {
+      "message": "Select an electricity or gas supply point (MaLo) device, not the account."
+    },
+    "no_meter": {
+      "message": "No meter is known for this supply point."
+    },
+    "meter_not_found": {
+      "message": "Meter {meter_id} was not found at this supply point."
+    },
+    "meter_required": {
+      "message": "This supply point has several meters; set the meter ID (one of: {meters})."
+    },
+    "register_required": {
+      "message": "Set the register (OBIS code); known registers: {registers}."
+    },
+    "value_not_positive": {
+      "message": "The meter reading must be greater than 0."
+    },
+    "reading_date_in_future": {
+      "message": "The reading date {reading_date} is in the future."
+    },
+    "reading_lower_than_previous": {
+      "message": "The reading {value} is lower than the last known reading {previous} of register {register} from {previous_date}."
+    },
+    "submit_auth_failed": {
+      "message": "Submitting the meter reading failed: authentication with Octopus Energy failed."
+    },
+    "submit_rate_limited": {
+      "message": "Submitting the meter reading failed: Octopus Energy rate limit reached. Please try again later."
+    },
+    "submit_connection_error": {
+      "message": "Submitting the meter reading failed: no response from Octopus Energy ({error}). Check in the Octopus app whether the reading arrived before submitting it again."
+    },
+    "submit_meter_without_malo": {
+      "message": "Octopus Energy rejected the meter reading: the meter is not linked to a supply point ({code})."
+    },
+    "submit_rejected": {
+      "message": "Octopus Energy rejected the meter reading ({code}): {error}"
+    },
+    "submit_internal_error": {
+      "message": "Octopus Energy reported an internal error while saving the meter reading ({code})."
+    },
+    "submit_invalid_data": {
+      "message": "Octopus Energy rejected the meter reading as invalid ({code}): {error}"
+    },
+    "submit_failed": {
+      "message": "Submitting the meter reading failed ({code}): {error}"
+    }
   },
   "services": {
     "submit_meter_reading": {

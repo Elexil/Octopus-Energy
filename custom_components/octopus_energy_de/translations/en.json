@@ -104,6 +104,12 @@
       },
       "meter_reading_single": {
         "name": "Latest meter reading"
+      },
+      "meter_reading_date": {
+        "name": "Latest meter reading date {register}"
+      },
+      "meter_reading_single_date": {
+        "name": "Latest meter reading date"
       }
     }
   },

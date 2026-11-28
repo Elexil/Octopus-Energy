@@ -4,7 +4,11 @@ submit_meter_reading:
       required: true
       selector:
         device:
-          integration: octopus_energy_de
+          filter:
+            - integration: octopus_energy_de
+              model: Electricity supply point (MaLo)
+            - integration: octopus_energy_de
+              model: Gas supply point (MaLo)
     value:
       required: true
       example: 12345.6

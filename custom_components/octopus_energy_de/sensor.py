@@ -303,7 +303,7 @@ async def async_setup_entry(
                 )
             registers = [(meter, r.obis_code) for meter in malo.meters for r in meter.readings]
             entities.extend(
-                OctopusMeterReadingSensor(
+                sensor_cls(
                     data.account,
                     number,
                     malo,
@@ -313,6 +313,7 @@ async def async_setup_entry(
                     with_meter=len({meter.id for meter, _ in registers}) > 1,
                 )
                 for meter, obis in registers
+                for sensor_cls in (OctopusMeterReadingSensor, OctopusMeterReadingDateSensor)
             )
     async_add_entities(entities)
 
@@ -470,8 +471,8 @@ def register_label(obis_code: str) -> str:
 class OctopusMeterReadingSensor(OctopusEntity[OctopusAccountCoordinator], SensorEntity):
     """Latest register reading (Zählerstand) of a meter, also for non-smart meters."""
 
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
-    _attr_suggested_display_precision = 1
+    _attr_state_class: SensorStateClass | None = SensorStateClass.TOTAL_INCREASING
+    _attr_suggested_display_precision: int | None = 1
 
     def __init__(
         self,
@@ -539,4 +540,58 @@ class OctopusMeterReadingSensor(OctopusEntity[OctopusAccountCoordinator], Sensor
             "obis_code": reading.obis_code,
             "register_type": reading.register_type,
             "meter_number": meter.number,
+        }
+
+
+class OctopusMeterReadingDateSensor(OctopusMeterReadingSensor):
+    """Timestamp of the latest register reading (Datum letzter Zählerstand)."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_state_class = None
+    _attr_suggested_display_precision = None
+    _attr_native_unit_of_measurement = None
+
+    def __init__(
+        self,
+        coordinator: OctopusAccountCoordinator,
+        account_number: str,
+        malo: MarketLocation,
+        meter: Meter,
+        obis_code: str,
+        *,
+        single: bool,
+        with_meter: bool,
+    ) -> None:
+        """Initialise the sensor for one register of one meter."""
+        super().__init__(
+            coordinator,
+            account_number,
+            malo,
+            meter,
+            obis_code,
+            single=single,
+            with_meter=with_meter,
+        )
+        self._attr_unique_id = f"{self._attr_unique_id}_date"
+        self._attr_translation_key = f"{self._attr_translation_key}_date"
+        # The parent sets energy/gas specifics; a timestamp has neither.
+        self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        self._attr_native_unit_of_measurement = None
+
+    @property
+    def native_value(self) -> SensorValue:
+        """Return when the latest reading was taken."""
+        reading = self._meter_and_reading()[1]
+        return reading.read_at if reading else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the origin of the reading."""
+        meter, reading = self._meter_and_reading()
+        if meter is None or reading is None:
+            return None
+        return {
+            "type_of_read": reading.type_of_read,
+            "origin": reading.origin,
+            "obis_code": reading.obis_code,
         }

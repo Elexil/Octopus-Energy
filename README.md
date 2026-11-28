@@ -136,6 +136,7 @@ auch die beim ersten Einrichten erzeugten Entitäts-IDs ab. Alle Entitäten sind
 | Verbrauch gestern | kWh bzw. m³ | Summe der gestrigen Smart-Meter-Werte. | bei Smart Meter oder unbekanntem Zählertyp |
 | Letzte Zählerdaten | Zeitstempel | Ende des letzten übermittelten Messintervalls. | Diagnose, bei Smart Meter oder unbekanntem Zählertyp |
 | Letzter Zählerstand | kWh bzw. m³ | Neuester bei Octopus gespeicherter Zählerstand (gemeldet, abgelesen oder geschätzt). | je Zähler und Zählwerk, für das die API Zählerstände liefert – auch ohne Smart Meter |
+| Datum letzter Zählerstand | Zeitstempel | Wann der neueste Zählerstand abgelesen wurde (für Dashboard-Karten). | wie „Letzter Zählerstand“ |
 
 Hat eine Marktlokation mehrere Zählwerke (z. B. HT/NT), heißt der Sensor
 „Letzter Zählerstand 1.8.1 (HT)“, „Letzter Zählerstand 1.8.2 (NT)“ usw.; bei nur einem Zählwerk
@@ -213,7 +214,7 @@ Abrechnung verwendet** – prüfe den Wert vor dem Melden.
 
 | Feld | Pflicht | Beschreibung |
 | --- | --- | --- |
-| `device_id` | ja | Gerät der Marktlokation („Octopus Strom …“ bzw. „Octopus Gas …“). |
+| `device_id` | ja | Gerät der Marktlokation („Octopus Strom …“ bzw. „Octopus Gas …“). Die Auswahl zeigt nur diese Geräte, nicht das Konto. Zähler und Zählwerk werden automatisch gewählt, wenn es nur einen bzw. eines gibt. |
 | `value` | ja | Zählerstand wie am Zähler angezeigt (Strom in kWh, Gas in m³), größer als 0. |
 | `register` | nein | OBIS-Kennzahl des Zählwerks, z. B. `1-0:1.8.0`. Standard: das einzige bekannte Zählwerk des Zählers; sind noch keine Zählerstände bekannt, bei Strom `1-0:1.8.0`. Bei mehreren Zählwerken (HT/NT) oder Gas ohne bekannte Zählerstände erforderlich. |
 | `reading_date` | nein | Ablesedatum (nicht in der Zukunft). Standard: heute. |
@@ -509,7 +510,7 @@ Devices are named in Home Assistant's language ("Octopus account <number>", "Oct
 <MaLo>", "Octopus gas <MaLo>" in English). The standing charge sensor has a `price_type` attribute
 (`gross`, or `net` when no gross price is available).
 
-**Meter readings (also without a smart meter):** sensor "Latest meter reading" per meter
+**Meter readings (also without a smart meter):** sensors "Latest meter reading" and "Latest meter reading date" (timestamp) per meter
 register (kWh; gas in m³, assumed) with attributes `read_at`, `type_of_read`, `origin`,
 `obis_code`, `register_type`, `meter_number`; named "Latest meter reading 1.8.1 (HT)" etc. when a
 supply point has several registers.
