@@ -488,8 +488,10 @@ Die GraphQL-Abfragen orientieren sich an der Integration
 [thecem/octopus_germany](https://github.com/thecem/octopus_germany)
 (MIT-Lizenz, Copyright (c) 2025 thecem), die als Referenz diente. Vielen Dank!
 
-„Octopus Energy“ und „Kraken“ sind Marken ihrer jeweiligen Inhaber. Dieses Projekt steht in keiner
-Verbindung zu ihnen.
+„Octopus Energy“, „Kraken“ und das Octopus-Maskottchen sind Marken ihrer jeweiligen Inhaber.
+Dieses Projekt steht in keiner Verbindung zu ihnen. Das Integrations-Symbol stammt aus dem
+[Home-Assistant-Brands-Repository](https://github.com/home-assistant/brands) und wird nur zur
+Kennzeichnung des Dienstes verwendet; auf Wunsch des Markeninhabers wird es entfernt.
 
 ---
 

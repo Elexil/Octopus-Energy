@@ -7,6 +7,13 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-28
+
+### Changed
+
+- Integrations-Symbol: Octopus-Energy-Maskottchen statt des neutralen Blitz-Symbols
+  (Bilddateien aus dem Home-Assistant-Brands-Repository).
+
 ## [0.2.1] - 2026-11-28
 
 ### Added
@@ -90,7 +97,8 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 - Diagnosedaten-Download mit geschwärzten persönlichen Daten.
 - Deutsche und englische Übersetzungen.
 
-[Unreleased]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Elexil/Octopus-Energy/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Elexil/Octopus-Energy/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Elexil/Octopus-Energy/releases/tag/v0.1.0
