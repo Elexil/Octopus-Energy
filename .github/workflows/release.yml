@@ -19,6 +19,6 @@ jobs:
           mv m.json custom_components/octopus_energy_de/manifest.json
       - name: Zip integration
         run: cd custom_components/octopus_energy_de && zip -r ../../octopus_energy_de.zip . -x '__pycache__/*'
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: octopus_energy_de.zip
