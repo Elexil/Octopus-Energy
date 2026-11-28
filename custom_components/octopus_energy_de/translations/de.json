@@ -68,13 +68,61 @@
       "meter_number": { "name": "Zählernummer" },
       "consumption_today": { "name": "Verbrauch heute" },
       "consumption_yesterday": { "name": "Verbrauch gestern" },
-      "last_reading": { "name": "Letzte Zählerdaten" }
+      "last_reading": { "name": "Letzte Zählerdaten" },
+      "meter_reading": { "name": "Letzter Zählerstand {register}" },
+      "meter_reading_single": { "name": "Letzter Zählerstand" }
     }
   },
   "exceptions": {
     "auth_failed": { "message": "Die Anmeldung bei Octopus Energy ist fehlgeschlagen." },
     "update_failed": { "message": "Fehler beim Abrufen der Daten von Octopus Energy: {error}" },
     "rate_limited": { "message": "Anfragelimit von Octopus Energy erreicht, neuer Versuch später." },
-    "no_accounts": { "message": "Für diese Anmeldung wurde kein Kundenkonto gefunden." }
+    "no_accounts": { "message": "Für diese Anmeldung wurde kein Kundenkonto gefunden." },
+    "device_not_found": { "message": "Das gewählte Gerät gehört nicht zu Octopus Energy Deutschland." },
+    "entry_not_loaded": { "message": "Der Octopus-Energy-Deutschland-Eintrag dieses Geräts ist nicht geladen." },
+    "device_not_supply_point": { "message": "Wähle ein Strom- oder Gas-Gerät (Marktlokation), nicht das Konto." },
+    "no_meter": { "message": "Für diese Marktlokation ist kein Zähler bekannt." },
+    "meter_not_found": { "message": "Zähler {meter_id} wurde an dieser Marktlokation nicht gefunden." },
+    "meter_required": { "message": "Diese Marktlokation hat mehrere Zähler; gib die Zähler-ID an (eine von: {meters})." },
+    "register_required": { "message": "Gib das Zählwerk (OBIS-Kennzahl) an; bekannte Zählwerke: {registers}." },
+    "value_not_positive": { "message": "Der Zählerstand muss größer als 0 sein." },
+    "reading_date_in_future": { "message": "Das Ablesedatum {reading_date} liegt in der Zukunft." },
+    "reading_lower_than_previous": { "message": "Der Zählerstand {value} ist kleiner als der letzte bekannte Zählerstand {previous} des Zählwerks {register} vom {previous_date}." },
+    "submit_auth_failed": { "message": "Zählerstand konnte nicht gemeldet werden: Die Anmeldung bei Octopus Energy ist fehlgeschlagen." },
+    "submit_rate_limited": { "message": "Zählerstand konnte nicht gemeldet werden: Anfragelimit von Octopus Energy erreicht. Bitte später erneut versuchen." },
+    "submit_connection_error": { "message": "Zählerstand konnte nicht gemeldet werden: keine Antwort von Octopus Energy ({error}). Prüfe in der Octopus-App, ob der Zählerstand angekommen ist, bevor du ihn erneut meldest." },
+    "submit_meter_without_malo": { "message": "Octopus Energy hat den Zählerstand abgelehnt: Der Zähler ist keiner Marktlokation zugeordnet ({code})." },
+    "submit_rejected": { "message": "Octopus Energy hat den Zählerstand abgelehnt ({code}): {error}" },
+    "submit_internal_error": { "message": "Octopus Energy hat beim Speichern des Zählerstands einen internen Fehler gemeldet ({code})." },
+    "submit_invalid_data": { "message": "Octopus Energy hat den Zählerstand als ungültig abgelehnt ({code}): {error}" },
+    "submit_failed": { "message": "Zählerstand konnte nicht gemeldet werden ({code}): {error}" }
+  },
+  "services": {
+    "submit_meter_reading": {
+      "name": "Zählerstand melden",
+      "description": "Meldet einen Zählerstand an Octopus Energy. Gemeldete Zählerstände werden für die Abrechnung verwendet.",
+      "fields": {
+        "device_id": {
+          "name": "Marktlokation",
+          "description": "Die Strom- oder Gas-Marktlokation (Gerät), deren Zähler abgelesen wurde."
+        },
+        "value": {
+          "name": "Zählerstand",
+          "description": "Der am Zähler angezeigte Stand (kWh bei Strom, m³ bei Gas)."
+        },
+        "register": {
+          "name": "Zählwerk",
+          "description": "OBIS-Kennzahl des Zählwerks, z. B. 1-1:1.8.0. Optional, wenn für den Zähler nur ein Zählwerk bekannt ist."
+        },
+        "reading_date": {
+          "name": "Ablesedatum",
+          "description": "Datum der Ablesung. Standard: heute."
+        },
+        "meter_id": {
+          "name": "Zähler",
+          "description": "Zähler-ID oder Zählernummer. Nur nötig, wenn die Marktlokation mehrere Zähler hat."
+        }
+      }
+    }
   }
 }

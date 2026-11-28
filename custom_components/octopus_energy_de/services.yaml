@@ -1,0 +1,29 @@
+submit_meter_reading:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: octopus_energy_de
+    value:
+      required: true
+      example: 12345.6
+      selector:
+        number:
+          min: 0
+          max: 999999999
+          step: any
+          mode: box
+    register:
+      required: false
+      example: "1-1:1.8.0"
+      selector:
+        text:
+    reading_date:
+      required: false
+      selector:
+        date:
+    meter_id:
+      required: false
+      selector:
+        text:

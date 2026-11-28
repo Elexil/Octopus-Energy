@@ -12,6 +12,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import CURRENCY_EURO, EntityCategory, UnitOfEnergy, UnitOfVolume
 from homeassistant.core import HomeAssistant
@@ -19,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .api import Account, Agreement, MarketLocation, Utility
+from .api import Account, Agreement, MarketLocation, Meter, MeterReading, Utility
 from .coordinator import (
     ConsumptionSummary,
     OctopusAccountCoordinator,
@@ -300,6 +301,19 @@ async def async_setup_entry(
                     OctopusConsumptionSensor(data.consumption, number, malo, description)
                     for description in CONSUMPTION_SENSORS
                 )
+            registers = [(meter, r.obis_code) for meter in malo.meters for r in meter.readings]
+            entities.extend(
+                OctopusMeterReadingSensor(
+                    data.account,
+                    number,
+                    malo,
+                    meter,
+                    obis,
+                    single=len(registers) == 1,
+                    with_meter=len({meter.id for meter, _ in registers}) > 1,
+                )
+                for meter, obis in registers
+            )
     async_add_entities(entities)
 
 
@@ -433,3 +447,96 @@ class OctopusConsumptionSensor(OctopusEntity[OctopusConsumptionCoordinator], Sen
         return (
             SensorDeviceClass.GAS if unit == UnitOfVolume.CUBIC_METERS else SensorDeviceClass.ENERGY
         )
+
+
+# ------------------------------------------------------------------- meter readings
+
+# Common German names of the time-of-use registers (convention, not reported by the API).
+_REGISTER_NAMES = {"1.8.1": "HT", "1.8.2": "NT"}
+
+
+def sanitize_obis(obis_code: str) -> str:
+    """Make an OBIS code usable in a unique id (``1-1:1.8.0`` -> ``1_1_1_8_0``)."""
+    return "".join(char if char.isalnum() else "_" for char in obis_code)
+
+
+def register_label(obis_code: str) -> str:
+    """Short register name for entity names (``1-1:1.8.1`` -> ``1.8.1 (HT)``)."""
+    short = obis_code.rsplit(":", 1)[-1].split("*", 1)[0] or obis_code
+    name = _REGISTER_NAMES.get(short)
+    return f"{short} ({name})" if name else short
+
+
+class OctopusMeterReadingSensor(OctopusEntity[OctopusAccountCoordinator], SensorEntity):
+    """Latest register reading (Zählerstand) of a meter, also for non-smart meters."""
+
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_suggested_display_precision = 1
+
+    def __init__(
+        self,
+        coordinator: OctopusAccountCoordinator,
+        account_number: str,
+        malo: MarketLocation,
+        meter: Meter,
+        obis_code: str,
+        *,
+        single: bool,
+        with_meter: bool,
+    ) -> None:
+        """Initialise the sensor for one register of one meter."""
+        super().__init__(
+            coordinator, account_number, f"{meter.id}_{sanitize_obis(obis_code)}_reading", malo
+        )
+        self._meter_id = meter.id
+        self._obis_code = obis_code
+        if single:
+            self._attr_translation_key = "meter_reading_single"
+        else:
+            label = register_label(obis_code)
+            if with_meter:
+                label = f"{label} {meter.number or meter.id}"
+            self._attr_translation_key = "meter_reading"
+            self._attr_translation_placeholders = {"register": label}
+        if malo.utility is Utility.GAS:
+            self._attr_device_class = SensorDeviceClass.GAS
+            self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
+        else:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+
+    def _meter_and_reading(self) -> tuple[Meter | None, MeterReading | None]:
+        account = self._account(self.coordinator.data)
+        malo = (
+            next((m for m in account.market_locations if m.malo_number == self.malo_number), None)
+            if account
+            else None
+        )
+        meter = next((m for m in malo.meters if m.id == self._meter_id), None) if malo else None
+        return meter, meter.reading(self._obis_code) if meter else None
+
+    @property
+    def available(self) -> bool:
+        """Available while the register has a reading."""
+        return super().available and self._meter_and_reading()[1] is not None
+
+    @property
+    def native_value(self) -> SensorValue:
+        """Return the latest reading."""
+        reading = self._meter_and_reading()[1]
+        return reading.value if reading else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return details of the reading."""
+        meter, reading = self._meter_and_reading()
+        if meter is None or reading is None:
+            return None
+        return {
+            "read_at": _iso(reading.read_at),
+            "type_of_read": reading.type_of_read,
+            "origin": reading.origin,
+            "obis_code": reading.obis_code,
+            "register_type": reading.register_type,
+            "meter_number": meter.number,
+        }

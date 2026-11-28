@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import copy
 from datetime import UTC, datetime
@@ -569,11 +570,22 @@ async def test_consumption_unavailable_until_data(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     freezer.move_to(NOW)
+    # Hold the background consumption refresh until the test releases it, so the
+    # "unavailable" state can be asserted deterministically (no race with the task).
+    release = asyncio.Event()
+    measurements = mock_client.async_get_measurements.return_value
+
+    async def _blocked(*_a: Any, **_k: Any) -> list[Measurement]:
+        await release.wait()
+        return measurements
+
+    mock_client.async_get_measurements.side_effect = _blocked
     mock_config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
-    # background refresh not awaited yet -> consumption sensors unavailable
+    await hass.async_block_till_done()
     state = hass.states.get(entity_id(hass, "consumption_today", ELEC_MALO))
     assert state.state == STATE_UNAVAILABLE
+    release.set()
     await hass.async_block_till_done(wait_background_tasks=True)
     assert (
         hass.states.get(entity_id(hass, "consumption_yesterday", ELEC_MALO)).state

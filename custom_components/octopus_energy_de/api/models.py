@@ -238,6 +238,86 @@ def _current_gross_rate(info: Any, today: date | None) -> Decimal | None:
     return best
 
 
+# Unit of a register reading. Electricity registers count kWh. Gas meters in Germany show
+# the volume in m³ and customers read that number off the display (UNVERIFIED: the API
+# does not state the unit of ``gasMeterReadings.value``).
+READING_UNITS: Final = {Utility.ELECTRICITY: "kWh", Utility.GAS: "m³"}
+
+
+def _aware(value: datetime) -> datetime:
+    """Return ``value`` with a time zone (naive values are tariff local time)."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=_TARIFF_TZ)
+
+
+@dataclass(slots=True)
+class MeterReading:
+    """A register reading (Zählerstand) of a meter."""
+
+    value: Decimal
+    unit: str
+    read_at: datetime | None
+    obis_code: str
+    type_of_read: str | None
+    origin: str | None
+    register_type: str | None
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any], utility: Utility) -> MeterReading | None:
+        """Build from an ``ElectricityRegisterReadingType``/``GasRegisterReadingType`` node."""
+        value = to_decimal(data.get("value"))
+        obis = data.get("registerObisCode")
+        if value is None or not obis:
+            return None
+        read_at = parse_datetime(data.get("readAt"))
+        return cls(
+            value=value,
+            unit=READING_UNITS[utility],
+            read_at=_aware(read_at) if read_at is not None else None,
+            obis_code=str(obis),
+            type_of_read=_optional_str(data.get("typeOfRead")),
+            origin=_optional_str(data.get("origin")),
+            register_type=_optional_str(data.get("registerType")),
+        )
+
+    @property
+    def read_on(self) -> date | None:
+        """Return the reading date in tariff local time."""
+        return self.read_at.astimezone(_TARIFF_TZ).date() if self.read_at else None
+
+
+def _optional_str(value: Any) -> str | None:
+    return str(value) if value not in (None, "") else None
+
+
+def latest_readings(readings: list[MeterReading]) -> list[MeterReading]:
+    """Return the newest reading per OBIS code (the API order is not relied upon)."""
+    latest: dict[str, MeterReading] = {}
+    for reading in readings:
+        current = latest.get(reading.obis_code)
+        if current is None or _reading_key(reading) > _reading_key(current):
+            latest[reading.obis_code] = reading
+    return [latest[code] for code in sorted(latest)]
+
+
+_OLDEST: Final = datetime.min.replace(tzinfo=_TARIFF_TZ)
+
+
+def _reading_key(reading: MeterReading) -> tuple[datetime, Decimal]:
+    # Same timestamp (or none): the larger value wins - a counter only increases.
+    return (reading.read_at or _OLDEST, reading.value)
+
+
+def parse_meter_readings(data: dict[str, Any], utility: Utility) -> list[MeterReading]:
+    """Parse ``METER_READINGS_QUERIES[utility]``; return the newest reading per register."""
+    key = "electricityMeterReadings" if utility is Utility.ELECTRICITY else "gasMeterReadings"
+    readings = [
+        reading
+        for node in _edges(data.get(key))
+        if (reading := MeterReading.from_api(node, utility)) is not None
+    ]
+    return latest_readings(readings)
+
+
 @dataclass(slots=True)
 class Meter:
     """A physical meter at a market location."""
@@ -247,6 +327,8 @@ class Meter:
     meter_type: str | None
     melo_number: str | None
     is_smart: bool
+    # Newest reading per register (from the optional meter readings query).
+    readings: list[MeterReading] = field(default_factory=list)
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Meter:
@@ -257,6 +339,32 @@ class Meter:
             meter_type=data.get("meterType"),
             melo_number=data.get("meloNumber"),
             is_smart=bool(data.get("shouldReceiveSmartMeterData")),
+        )
+
+    @property
+    def has_id(self) -> bool:
+        """Return True if the API returned a meter id (needed for readings)."""
+        return self.id not in ("", "None")
+
+    def reading(self, obis_code: str) -> MeterReading | None:
+        """Return the newest known reading of a register."""
+        return next((r for r in self.readings if r.obis_code == obis_code), None)
+
+
+@dataclass(slots=True)
+class MeterReadingSubmission:
+    """Result of ``createElectricityMeterReadings`` / ``createGasMeterReadings``."""
+
+    reading_date: date | None
+    number_of_readings_created: int | None
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> MeterReadingSubmission:
+        """Build from the mutation payload."""
+        count = data.get("numberOfReadingsCreated")
+        return cls(
+            reading_date=parse_date(data.get("readingDate")),
+            number_of_readings_created=count if isinstance(count, int) else None,
         )
 
 

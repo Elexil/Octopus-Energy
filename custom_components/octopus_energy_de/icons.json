@@ -1,0 +1,7 @@
+{
+  "services": {
+    "submit_meter_reading": {
+      "service": "mdi:counter"
+    }
+  }
+}

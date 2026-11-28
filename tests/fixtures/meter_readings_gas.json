@@ -1,0 +1,18 @@
+{
+  "data": {
+    "gasMeterReadings": {
+      "edges": [
+        {
+          "node": {
+            "value": "4321.123",
+            "readAt": "2026-10-15T00:00:00+02:00",
+            "registerObisCode": "7-0:3.0.0",
+            "typeOfRead": "CUSTOMER",
+            "origin": "CUSTOMER_PORTAL",
+            "meterId": "m2"
+          }
+        }
+      ]
+    }
+  }
+}

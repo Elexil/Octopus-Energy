@@ -7,6 +7,7 @@ from collections.abc import Callable
 import copy
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from decimal import Decimal
 import json
 import time
 from typing import Any
@@ -31,11 +32,15 @@ from custom_components.octopus_energy_de.api.queries import (
     ACCOUNT_QUERY,
     BILLS_QUERY,
     BILLS_QUERY_BASIC,
+    ELECTRICITY_METER_READINGS_QUERY,
+    GAS_METER_READINGS_QUERY,
     GRAPHQL_URL,
     LOGIN_MUTATION,
     MEASUREMENTS_QUERY,
     PAYMENT_SCHEDULES_QUERY,
     RATE_FORECAST_QUERY,
+    SUBMIT_ELECTRICITY_READINGS_MUTATION,
+    SUBMIT_GAS_READINGS_MUTATION,
     VIEWER_ACCOUNTS_QUERY,
 )
 
@@ -547,6 +552,16 @@ async def test_account_numbers_empty_viewer(
 # ------------------------------------------------------------------- account
 
 
+_VALIDATION_ERROR = {
+    "errors": [
+        {
+            "message": 'Cannot query field "grossAmount" on type "PreKrakenBillType".',
+            "extensions": {"errorCode": "KT-CT-1000"},
+        }
+    ]
+}
+
+
 async def test_get_account_combines_queries(
     client: OctopusGermanyClient, mocked: FakeKraken
 ) -> None:
@@ -555,6 +570,8 @@ async def test_get_account_combines_queries(
     mocked.add(GRAPHQL_URL, payload=load_fixture("forecast.json"))
     mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
     mocked.add(GRAPHQL_URL, payload=load_fixture("bills.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_electricity.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_gas.json"))
 
     account = await client.async_get_account(ACCOUNT_NUMBER, date(2026, 11, 28))
 
@@ -564,8 +581,12 @@ async def test_get_account_combines_queries(
         RATE_FORECAST_QUERY,
         PAYMENT_SCHEDULES_QUERY,
         BILLS_QUERY,
+        ELECTRICITY_METER_READINGS_QUERY,
+        GAS_METER_READINGS_QUERY,
     ]
-    assert all(c["variables"] == {"accountNumber": ACCOUNT_NUMBER} for c in calls[1:])
+    assert all(c["variables"] == {"accountNumber": ACCOUNT_NUMBER} for c in calls[1:5])
+    assert calls[5]["variables"] == {"accountNumber": ACCOUNT_NUMBER, "meterId": "m1"}
+    assert calls[6]["variables"] == {"accountNumber": ACCOUNT_NUMBER, "meterId": "m2"}
     assert account.number == ACCOUNT_NUMBER
     assert len(account.market_locations) == 2
     electricity = account.market_locations[0]
@@ -573,6 +594,13 @@ async def test_get_account_combines_queries(
     assert len(account.payment_schedules) == 2
     assert len(account.bills) == 2
     assert account.balance_eur is not None
+    (elec_reading,) = electricity.meters[0].readings
+    assert elec_reading.value == Decimal("12345.6")  # newest, although not first
+    assert elec_reading.unit == "kWh"
+    (gas_reading,) = account.market_locations[1].meters[0].readings
+    assert gas_reading.value == Decimal("4321.123")
+    assert gas_reading.unit == "m³"
+    assert gas_reading.register_type is None
 
 
 async def test_get_account_optional_failures_ignored(
@@ -583,10 +611,13 @@ async def test_get_account_optional_failures_ignored(
     mocked.add(GRAPHQL_URL, payload=load_fixture("rate_limited.json"))  # forecast
     mocked.add(GRAPHQL_URL, payload=load_fixture("partial_error.json"))  # schedules
     mocked.add(GRAPHQL_URL, payload={"data": {"account": "bogus", "x": 1}})  # bills
+    mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)  # electricity readings
+    mocked.add(GRAPHQL_URL, payload=load_fixture("rate_limited.json"))  # gas readings
 
     account = await client.async_get_account(ACCOUNT_NUMBER)
 
-    assert len(_calls(mocked)) == 5
+    assert len(_calls(mocked)) == 7
+    assert all(meter.readings == [] for m in account.market_locations for meter in m.meters)
     assert account.market_locations[0].agreements[0].forecast == []
     assert account.payment_schedules == []
     assert account.bills == []
@@ -602,23 +633,19 @@ async def test_get_account_without_electricity_skips_forecast(
     mocked.add(GRAPHQL_URL, payload=account_json)
     mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
     mocked.add(GRAPHQL_URL, payload=load_fixture("bills.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_gas.json"))
 
     account = await client.async_get_account(ACCOUNT_NUMBER)
 
     queries = [c["query"] for c in _calls(mocked)]
     assert RATE_FORECAST_QUERY not in queries
-    assert queries[1:] == [ACCOUNT_QUERY, PAYMENT_SCHEDULES_QUERY, BILLS_QUERY]
-    assert [m.utility for m in account.market_locations] == [Utility.GAS]
-
-
-_VALIDATION_ERROR = {
-    "errors": [
-        {
-            "message": 'Cannot query field "grossAmount" on type "PreKrakenBillType".',
-            "extensions": {"errorCode": "KT-CT-1000"},
-        }
+    assert queries[1:] == [
+        ACCOUNT_QUERY,
+        PAYMENT_SCHEDULES_QUERY,
+        BILLS_QUERY,
+        GAS_METER_READINGS_QUERY,
     ]
-}
+    assert [m.utility for m in account.market_locations] == [Utility.GAS]
 
 
 async def test_get_account_bills_invoice_and_period_based(
@@ -630,6 +657,7 @@ async def test_get_account_bills_invoice_and_period_based(
     mocked.add(GRAPHQL_URL, payload=account_json)
     mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
     mocked.add(GRAPHQL_URL, payload=load_fixture("bills_mixed.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_gas.json"))
 
     account = await client.async_get_account(ACCOUNT_NUMBER)
 
@@ -660,12 +688,13 @@ async def test_get_account_bills_fallback_to_basic_query(
     mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
     mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)
     mocked.add(GRAPHQL_URL, payload=basic)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_gas.json"))
 
     with caplog.at_level("DEBUG", logger="custom_components.octopus_energy_de.api.client"):
         account = await client.async_get_account(ACCOUNT_NUMBER)
 
     queries = [c["query"] for c in _calls(mocked)]
-    assert queries[-2:] == [BILLS_QUERY, BILLS_QUERY_BASIC]
+    assert queries[-3:-1] == [BILLS_QUERY, BILLS_QUERY_BASIC]
     latest = account.latest_bill
     assert latest is not None
     assert latest.issued_date == date(2026, 1, 10)
@@ -683,11 +712,12 @@ async def test_get_account_bills_fallback_also_fails(
     mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
     mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)
     mocked.add(GRAPHQL_URL, payload=_VALIDATION_ERROR)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_gas.json"))
 
     account = await client.async_get_account(ACCOUNT_NUMBER)
 
     assert account.bills == []
-    assert len(_calls(mocked)) == 5
+    assert len(_calls(mocked)) == 6
 
 
 async def test_get_account_bills_rate_limited_no_fallback(
@@ -699,11 +729,12 @@ async def test_get_account_bills_rate_limited_no_fallback(
     mocked.add(GRAPHQL_URL, payload=account_json)
     mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
     mocked.add(GRAPHQL_URL, payload=load_fixture("rate_limited.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("meter_readings_gas.json"))
 
     account = await client.async_get_account(ACCOUNT_NUMBER)
 
     assert account.bills == []
-    assert _calls(mocked)[-1]["query"] == BILLS_QUERY
+    assert _calls(mocked)[-2]["query"] == BILLS_QUERY
 
 
 async def test_get_account_not_found(client: OctopusGermanyClient, mocked: FakeKraken) -> None:
@@ -934,3 +965,213 @@ def test_api_error_message() -> None:
     err = OctopusApiError("msg", "KT-CT-1")
     assert str(err) == "KT-CT-1: msg"
     assert err.code == "KT-CT-1"
+
+
+# ------------------------------------------------------------- meter readings
+
+
+async def test_get_account_meter_without_id_skips_readings(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    account_json = load_fixture("account.json")
+    props = account_json["data"]["account"]["allProperties"][0]
+    props["electricityMalos"] = []
+    props["gasMalos"][0]["meters"][0]["id"] = None
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=account_json)
+    mocked.add(GRAPHQL_URL, payload=load_fixture("payment_schedules.json"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("bills.json"))
+
+    account = await client.async_get_account(ACCOUNT_NUMBER)
+
+    assert GAS_METER_READINGS_QUERY not in [c["query"] for c in _calls(mocked)]
+    assert account.market_locations[0].meters[0].readings == []
+
+
+def _submission(field_name: str = "createElectricityMeterReadings") -> dict[str, Any]:
+    return {"data": {field_name: {"readingDate": "2026-11-28", "numberOfReadingsCreated": 1}}}
+
+
+def _kraken_error(code: str, message: str = "Invalid data.") -> dict[str, Any]:
+    return {"data": None, "errors": [{"message": message, "extensions": {"errorCode": code}}]}
+
+
+async def _submit(client: OctopusGermanyClient, utility: Utility = Utility.ELECTRICITY) -> Any:
+    return await client.async_submit_meter_reading(
+        ACCOUNT_NUMBER, "m1", utility, date(2026, 11, 28), [("1-1:1.8.0", Decimal("12400.50"))]
+    )
+
+
+@pytest.mark.parametrize(
+    ("utility", "mutation", "field_name"),
+    [
+        (
+            Utility.ELECTRICITY,
+            SUBMIT_ELECTRICITY_READINGS_MUTATION,
+            "createElectricityMeterReadings",
+        ),
+        (Utility.GAS, SUBMIT_GAS_READINGS_MUTATION, "createGasMeterReadings"),
+    ],
+)
+async def test_submit_meter_reading(
+    client: OctopusGermanyClient,
+    mocked: FakeKraken,
+    utility: Utility,
+    mutation: str,
+    field_name: str,
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=_submission(field_name))
+
+    result = await _submit(client, utility)
+
+    assert result.reading_date == date(2026, 11, 28)
+    assert result.number_of_readings_created == 1
+    call = _calls(mocked)[1]
+    assert call["query"] == mutation
+    assert call["variables"] == {
+        "input": {
+            "accountNumber": ACCOUNT_NUMBER,
+            "meterId": "m1",
+            "readingDate": "2026-11-28",
+            "readings": [{"registerObisCode": "1-1:1.8.0", "value": "12400.50"}],
+        }
+    }
+
+
+async def test_submit_value_never_in_exponent_notation(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=_submission())
+    await client.async_submit_meter_reading(
+        ACCOUNT_NUMBER, "m1", Utility.ELECTRICITY, date(2026, 11, 28), [("1.8.0", Decimal("1E+4"))]
+    )
+    reading = _calls(mocked)[1]["variables"]["input"]["readings"][0]
+    assert reading["value"] == "10000"
+
+
+@pytest.mark.parametrize("code", ["KT-DE-6411", "KT-DE-6412", "KT-DE-6413", "KT-DE-6414"])
+async def test_submit_api_error_not_retried(
+    client: OctopusGermanyClient, mocked: FakeKraken, code: str
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=_kraken_error(code))
+    with pytest.raises(OctopusApiError) as exc:
+        await _submit(client)
+    assert exc.value.code == code
+    assert len(_calls(mocked)) == 2  # no second submission
+
+
+@pytest.mark.parametrize(
+    ("canned", "error"),
+    [
+        ({"payload": load_fixture("rate_limited.json")}, OctopusRateLimitError),
+        ({"status": 500}, OctopusConnectionError),
+        ({"exception": TimeoutError()}, OctopusConnectionError),
+    ],
+)
+async def test_submit_other_failures_not_retried(
+    client: OctopusGermanyClient,
+    mocked: FakeKraken,
+    canned: dict[str, Any],
+    error: type[Exception],
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, **canned)
+    with pytest.raises(error):
+        await _submit(client)
+    assert len(_calls(mocked)) == 2
+
+
+async def test_submit_retried_once_after_token_expiry(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login("tok-1"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("token_expired.json"))
+    mocked.add(GRAPHQL_URL, payload=_login("tok-2"))
+    mocked.add(GRAPHQL_URL, payload=_submission())
+
+    result = await _submit(client)
+
+    assert result.number_of_readings_created == 1
+    calls = _calls(mocked)
+    assert [c["query"] for c in calls].count(SUBMIT_ELECTRICITY_READINGS_MUTATION) == 2
+    assert calls[3]["auth"] == "tok-2"
+
+
+async def test_submit_token_expired_twice_raises(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login("tok-1"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("token_expired.json"))
+    mocked.add(GRAPHQL_URL, payload=_login("tok-2"))
+    mocked.add(GRAPHQL_URL, payload=load_fixture("token_expired.json"))
+    with pytest.raises(OctopusAuthError):
+        await _submit(client)
+    assert len(_calls(mocked)) == 4
+
+
+async def test_submit_auth_error_with_data_not_retried(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    """If the mutation returned a result, it was written: never send it again."""
+    payload = _submission()
+    payload["errors"] = load_fixture("token_expired.json")["errors"]
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=payload)
+
+    result = await _submit(client)
+
+    assert result.number_of_readings_created == 1
+    assert len(_calls(mocked)) == 2
+
+
+async def test_submit_without_result_raises(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload={"data": {"createElectricityMeterReadings": None}})
+    with pytest.raises(OctopusApiError, match="No data returned"):
+        await _submit(client)
+
+
+async def test_submit_result_under_other_key_raises(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(
+        GRAPHQL_URL,
+        payload={
+            "data": {"createElectricityMeterReadings": None, "other": 1},
+            "errors": [
+                {
+                    "message": "Meter reading submission failed.",
+                    "extensions": {"errorCode": "KT-DE-6412"},
+                }
+            ],
+        },
+    )
+    with pytest.raises(OctopusApiError) as exc:
+        await _submit(client)
+    assert exc.value.code == "KT-DE-6412"
+
+
+async def test_submit_result_under_other_key_without_errors(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload={"data": {"createElectricityMeterReadings": None, "x": 1}})
+    with pytest.raises(OctopusApiError, match="not accepted"):
+        await _submit(client)
+
+
+async def test_submit_partial_errors_tolerated(
+    client: OctopusGermanyClient, mocked: FakeKraken
+) -> None:
+    payload = _submission()
+    payload["errors"] = [{"message": "warning", "extensions": {"errorCode": "KT-XX-1"}}]
+    mocked.add(GRAPHQL_URL, payload=_login())
+    mocked.add(GRAPHQL_URL, payload=payload)
+    result = await _submit(client)
+    assert result.reading_date == date(2026, 11, 28)
