@@ -7,6 +7,22 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Added
+
+- Sensor **„Letzter Zählerstand“** je Zähler und Zählwerk (OBIS-Kennzahl), auch ohne Smart
+  Meter: neuester bei Octopus gespeicherter Zählerstand (Strom kWh, Gas m³) mit den Attributen
+  `read_at`, `type_of_read`, `origin`, `obis_code`, `register_type`, `meter_number`. Bei mehreren
+  Zählwerken trägt der Name das Zählwerk, z. B. „Letzter Zählerstand 1.8.1 (HT)“. Die Abfrage ist
+  optional – schlägt sie fehl, werden die übrigen Kontodaten trotzdem aktualisiert.
+- Aktion **`octopus_energy_de.submit_meter_reading`** („Zählerstand melden“) mit den Feldern
+  `device_id`, `value`, `register`, `reading_date`, `meter_id` und optionaler Antwort
+  (`reading_date`, `number_of_readings_created`, `meter_number`, `register`). Prüft vor dem Senden
+  u. a., dass der Wert nicht kleiner als der letzte bekannte Zählerstand ist; API-Fehler werden
+  mit Kraken-Fehlercode übersetzt angezeigt. Die Meldung wird nie blind wiederholt (nur nach
+  abgelaufenem Token, wenn nichts gespeichert wurde). Danach werden die Kontodaten neu geladen.
+- README: Abschnitt „Zählerstand automatisch melden“ mit Beispiel für ein Stromzangen-Messgerät
+  (z. B. Anker SOLIX Smart Meter).
+
 ### Fixed
 
 - Zeitvariable Tarife (HT/NT): Die Zeitfenster werden jetzt immer in deutscher Ortszeit
