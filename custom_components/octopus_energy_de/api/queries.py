@@ -178,6 +178,8 @@ query PaymentSchedules($accountNumber: String!) {
 }
 """
 
+# Fields of the type-specific fragments are aliased so that differing field types across
+# bill types can never make the merged selection invalid (OverlappingFieldsCanBeMerged).
 # UNVERIFIED: ordering of `bills` (client sorts by issuedDate itself).
 # Amounts come from the concrete ``BillInterface`` implementations. The snapshot only confirms
 # the field names, not their types; InvoiceType/PreKrakenBillType ``grossAmount`` are assumed
@@ -203,16 +205,16 @@ query Bills($accountNumber: String!) {
             }
           }
           ... on InvoiceType {
-            grossAmount
+            invoiceGrossAmount: grossAmount
           }
           ... on PeriodBasedDocumentType {
-            closingBalance
-            totalCharges {
+            periodClosingBalance: closingBalance
+            periodTotalCharges: totalCharges {
               grossTotal
             }
           }
           ... on PreKrakenBillType {
-            grossAmount
+            preKrakenGrossAmount: grossAmount
           }
         }
       }

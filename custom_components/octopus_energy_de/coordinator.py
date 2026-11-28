@@ -19,7 +19,6 @@ from .api import (
     Account,
     MarketLocation,
     Measurement,
-    OctopusApiError,
     OctopusAuthError,
     OctopusError,
     OctopusGermanyClient,
@@ -171,12 +170,8 @@ def redact_digits(text: str) -> str:
 
 
 def _error_text(err: OctopusError) -> str:
-    """Return a redacted error message including the Kraken error code, if any."""
-    code = err.code if isinstance(err, OctopusApiError) else None
-    text = str(err) or type(err).__name__
-    if code is not None and code not in text:
-        text = f"{code}: {text}"
-    return redact_digits(text)
+    """Return a redacted error message (``OctopusApiError`` already prefixes its code)."""
+    return redact_digits(str(err) or type(err).__name__)
 
 
 class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionSummary]]):
@@ -241,7 +236,10 @@ class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionS
             if malo.meters and not malo.has_smart_meter:
                 entry["state"] = CONSUMPTION_SKIPPED_NO_SMART_METER
                 entry["meters"] = [
-                    {"meter_type": meter.meter_type, "should_receive_smart_meter_data": meter.is_smart}
+                    {
+                        "meter_type": meter.meter_type,
+                        "should_receive_smart_meter_data": meter.is_smart,
+                    }
                     for meter in malo.meters
                 ]
                 self._report(
@@ -281,9 +279,7 @@ class OctopusConsumptionCoordinator(DataUpdateCoordinator[dict[str, ConsumptionS
             except OctopusError as err:
                 entry["state"] = CONSUMPTION_ERROR
                 entry["error"] = _error_text(err)
-                self._report(
-                    malo, "Fetching consumption for %s MaLo %s failed: %s", entry["error"]
-                )
+                self._report(malo, "Fetching consumption for %s MaLo %s failed: %s", entry["error"])
                 continue
             entry["measurements"] = len(raw)
             hourly = hourly_buckets(raw)

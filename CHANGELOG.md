@@ -15,6 +15,11 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
 - Verbrauchsdaten: Liefert die API beim Blättern dieselbe Seite erneut (Cursor wiederholt sich),
   werden die Messwerte nicht mehr doppelt übernommen; zusätzlich wird je Messintervall nur ein
   Wert verwendet. Zuvor konnten Verbrauch und Statistiken verdoppelt werden.
+- Rechnungen: „Letzter Rechnungsbetrag“ wird jetzt auch für Rechnungen (`InvoiceType`) und
+  periodenbezogene Abrechnungsdokumente (`PeriodBasedDocumentType`, inkl. Schlusssaldo) sowie
+  Altrechnungen (`PreKrakenBillType`) gefüllt, nicht mehr nur für Kontoauszüge (`StatementType`).
+  Neues Attribut `document_type`. Lehnt die API die erweiterte Abfrage ab, wird ohne Beträge
+  erneut abgefragt, damit „Letztes Rechnungsdatum“ weiter funktioniert.
 
 ### Changed
 
@@ -28,6 +33,14 @@ und das Projekt verwendet [Semantic Versioning](https://semver.org/lang/de/).
   `aioresponses` aus der Dev-Gruppe entfernt (`uv.lock` aktualisiert).
 - README: Verbrauchssensoren werden auch angelegt, wenn die API für eine Marktlokation keinen
   Zähler meldet.
+
+### Added
+
+- Diagnosedaten: neuer Abschnitt `consumption_status` mit dem Ergebnis des letzten
+  Verbrauchsabrufs je Marktlokation (`ok`, `no_data`, `error` inkl. Kraken-Fehlercode,
+  `skipped_no_smart_meter`), Anzahl der Messwerte und Abrufzeitraum – ohne MaLo-Nummern.
+  Fehlende Verbrauchsdaten werden pro Marktlokation einmalig auf INFO-Ebene protokolliert
+  (nur die letzten vier Stellen der MaLo).
 
 ## [0.1.0] - 2026-11-28
 

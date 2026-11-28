@@ -266,8 +266,9 @@ logger:
     custom_components.octopus_energy_de: debug
 ```
 
-Fehlgeschlagene optionale Abfragen (Abschläge, Rechnungen, Preisvorschau) und fehlende
-Verbrauchsdaten werden nur auf Debug-Ebene protokolliert.
+Fehlgeschlagene optionale Abfragen (Abschläge, Rechnungen, Preisvorschau) werden nur auf
+Debug-Ebene protokolliert. Fehlende Verbrauchsdaten werden je Marktlokation einmalig auf
+INFO-Ebene gemeldet (nur die letzten vier Stellen der MaLo), danach auf Debug-Ebene.
 
 ### Diagnosedaten
 
@@ -276,6 +277,16 @@ herunterladen.** E-Mail-Adresse, Passwort, Kontonummern, MaLo-/MeLo-/Zählernumm
 werden dabei geschwärzt. Bitte die Datei trotzdem vor dem Teilen prüfen und einem
 [Issue](https://github.com/elexil/Octopus-Energy/issues) beifügen.
 
+Fehlt der Verbrauch, zeigt der Abschnitt `consumption_status` je Marktlokation (`malo_0`,
+`malo_1`, …) das Ergebnis des letzten Abrufs:
+
+| `state` | Bedeutung |
+| --- | --- |
+| `ok` | Messwerte empfangen und importiert. |
+| `no_data` | Abfrage erfolgreich, aber die API lieferte für den Zeitraum (`fetched_from`–`fetched_to`) keine Messwerte. |
+| `error` | Abfrage fehlgeschlagen; `error` enthält die Meldung inkl. Kraken-Fehlercode. |
+| `skipped_no_smart_meter` | Nicht abgefragt, weil die API nur konventionelle Zähler meldet (`meters`). |
+
 ### Häufige Probleme
 
 | Problem | Lösung |
@@ -283,7 +294,7 @@ werden dabei geschwärzt. Bitte die Datei trotzdem vor dem Teilen prüfen und ei
 | „Ungültige Anmeldedaten“ | Zugangsdaten auf octopusenergy.de prüfen. Hast du das Passwort geändert, erscheint in Home Assistant eine Aufforderung zur erneuten Authentifizierung – dort das neue Passwort eingeben. |
 | „Zu viele Anfragen“ / Anfragelimit | Einige Minuten warten; die Integration versucht es automatisch erneut. |
 | Keine Verbrauchssensoren | Meldet die API für die Marktlokation nur konventionelle Zähler (kein Smart Meter), werden keine Verbrauchssensoren angelegt. Prüfe im Kundenportal, ob Smart-Meter-Daten angezeigt werden. |
-| Verbrauch „Nicht verfügbar“ / Statistik leer | Es sind noch keine Messwerte vorhanden; nach dem ersten Start kann der Import einige Minuten dauern, neue Werte kommen verzögert an. |
+| Verbrauch „Nicht verfügbar“ / Statistik leer | Es sind noch keine Messwerte vorhanden; nach dem ersten Start kann der Import einige Minuten dauern, neue Werte kommen verzögert an. Den Grund zeigt `consumption_status` in den [Diagnosedaten](#diagnosedaten). |
 | Abschlag oder Rechnung ohne Wert | Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen); Details im Debug-Protokoll. |
 | Neue Marktlokation fehlt | Integration neu laden. |
 
@@ -383,7 +394,8 @@ queries are unverified and silently skipped if unsupported; new accounts or mark
 require reloading the integration; smart meter data arrives with a delay.
 
 **Troubleshooting:** enable debug logging for `custom_components.octopus_energy_de`, download
-diagnostics (personal data redacted) and open an issue at
+diagnostics (personal data redacted; `consumption_status` explains missing consumption per
+market location: `ok`, `no_data`, `error`, `skipped_no_smart_meter`) and open an issue at
 <https://github.com/elexil/Octopus-Energy/issues>.
 
 **Removal:** delete the integration entry, remove it in HACS (or delete the folder), restart.

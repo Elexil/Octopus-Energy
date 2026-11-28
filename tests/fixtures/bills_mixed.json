@@ -11,7 +11,7 @@
               "fromDate": "2026-09-01",
               "toDate": "2026-09-30",
               "issuedDate": "2026-10-05",
-              "grossAmount": 8550
+              "invoiceGrossAmount": 8550
             }
           },
           {
@@ -22,8 +22,8 @@
               "fromDate": "2025-10-01",
               "toDate": "2026-09-30",
               "issuedDate": "2026-10-12",
-              "closingBalance": -2345,
-              "totalCharges": {
+              "periodClosingBalance": -2345,
+              "periodTotalCharges": {
                 "grossTotal": 123456
               }
             }
@@ -36,7 +36,7 @@
               "fromDate": "2024-01-01",
               "toDate": "2024-12-31",
               "issuedDate": "2025-01-15",
-              "grossAmount": 99900
+              "preKrakenGrossAmount": 99900
             }
           },
           {

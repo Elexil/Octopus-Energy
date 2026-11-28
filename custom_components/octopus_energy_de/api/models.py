@@ -376,10 +376,24 @@ class Bill:
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Bill:
         """Build from a ``BillInterface`` node."""
-        totals = data.get("totalCharges")
-        gross = totals.get("grossTotal") if isinstance(totals, dict) else None
+        gross = None
+        for key in ("totalCharges", "periodTotalCharges"):
+            totals = data.get(key)
+            if isinstance(totals, dict) and totals.get("grossTotal") is not None:
+                gross = totals["grossTotal"]
+                break
         if gross is None:
-            gross = data.get("grossAmount")
+            gross = next(
+                (
+                    data[key]
+                    for key in ("invoiceGrossAmount", "preKrakenGrossAmount", "grossAmount")
+                    if data.get(key) is not None
+                ),
+                None,
+            )
+        closing = data.get("closingBalance")
+        if closing is None:
+            closing = data.get("periodClosingBalance")
         return cls(
             id=str(data["id"]) if data.get("id") is not None else None,
             bill_type=data.get("billType"),
@@ -389,7 +403,7 @@ class Bill:
             issued_date=parse_date(data.get("issuedDate")),
             payment_due_date=parse_date(data.get("paymentDueDate")),
             total_gross_eur=cents_to_eur(gross),
-            closing_balance_eur=cents_to_eur(data.get("closingBalance")),
+            closing_balance_eur=cents_to_eur(closing),
         )
 
 
